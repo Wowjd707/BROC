@@ -419,7 +419,8 @@ amount. Which rules a part touches is computed by `regimesFor` in
 origin: Minnesota (Minn. Stat. § 116.943), Maine (38 M.R.S. § 1614) and US
 federal TSCA 8(a)(7) reporting for imported articles. Each regime is code,
 with its sources and the date it was last verified, because these laws change
-often. EU food-contact packaging limits are handled with packaging (PPWR
+often; each carries its regulatory tracker code (024, 049), so the tracker's
+source watch flags a change to the law behind it. EU food-contact packaging limits are handled with packaging (PPWR
 Art. 5(5)).
 
 Unknown is never shown as PFAS-free, and a declaration older than 24 months is

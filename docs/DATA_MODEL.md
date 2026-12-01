@@ -789,6 +789,8 @@ date it was last verified.
 | 046 | CBAM: `cbam_imports` (locked once the year is declared), `cbam_declarations` (submission admin-only); capability map points EUDR and CBAM at `/products/eudr` and `/products/cbam` |
 | 047 | PPWR and packaging EPR: `packaging_components`, `packaging_placements` (locked once that country-year is reported), `epr_registrations`, `epr_reports` (submission admin-only); capability row for PPWR at `/products/ppwr` |
 | 048 | PFAS: `pfas_declarations` (one per part; any answer but unknown needs basis, evidence and date), `pfas_substances`; capability rows for US and EU PFAS at `/products/pfas` |
+| 049 | Regulatory tracker content: Minnesota (`US-MN-PFAS`) and Maine (`US-ME-PFAS`) PFAS-in-products laws, sourced and verified 24 November 2026, linked to PFAS declarations in the capability map. Inserts only; a re-run never overwrites an entry updated since |
+| 050 | Security fix: only an admin may update a submitted CBAM declaration or EPR report, so an editor can no longer reopen one (which unlocked its imports or packaging quantities) |
 
 ## Applying migrations
 

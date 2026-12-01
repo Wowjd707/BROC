@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -87,8 +88,8 @@ export function PfasDashboard({ products, suppliers, declarations, substances, r
     { label: 'Intentionally added PFAS', value: added, sub: `${substanceIndex.length} distinct substance${substanceIndex.length === 1 ? '' : 's'}` },
     { label: 'Declarations to renew', value: stale, sub: `older than ${STALE_MONTHS} months`, tone: stale ? 'warn' : undefined },
     ...byRegime.map(({ g, parts }) => ({
-      label: g.code === 'EPA-PFAS-TSCA' ? 'US imports to review (TSCA)' : g.code === 'US-MN' ? 'Minnesota: report' : g.code === 'US-ME' ? 'Maine: 2032 prohibition' : g.code,
-      value: parts.length, sub: g.code === 'US-MN' ? 'intentionally added, sold in MN' : g.code === 'US-ME' ? 'intentionally added, sold in ME' : 'PFAS parts imported into the US',
+      label: g.code === 'EPA-PFAS-TSCA' ? 'US imports to review (TSCA)' : g.code === 'US-MN-PFAS' ? 'Minnesota: report' : g.code === 'US-ME-PFAS' ? 'Maine: 2032 prohibition' : g.code,
+      value: parts.length, sub: g.code === 'US-MN-PFAS' ? 'intentionally added, sold in MN' : g.code === 'US-ME-PFAS' ? 'intentionally added, sold in ME' : 'PFAS parts imported into the US, or origin not recorded',
       tone: parts.length ? 'warn' as const : undefined,
     })),
   ];
@@ -184,7 +185,9 @@ export function PfasDashboard({ products, suppliers, declarations, substances, r
           ))}
           <p className="text-xs text-gray-500">
             PFAS in food-contact packaging (EU, from 12 August 2026) is checked with packaging, on the PPWR dashboard. The EU
-            universal PFAS restriction is still a proposal; the regulatory tracker follows it.
+            universal PFAS restriction is still a proposal. The{' '}
+            <Link href="/regulations" className="text-emerald-700 hover:underline">regulatory tracker</Link> follows each of
+            these laws and watches their sources for changes.
           </p>
         </TabsContent>
 

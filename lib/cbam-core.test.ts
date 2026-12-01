@@ -122,8 +122,9 @@ describe('issues', () => {
 describe('declarationCsv', () => {
   it('lists each type of goods and the certificate figures', () => {
     const csv = declarationCsv(summariseYear([imp({ quantity: 60 })], 2026), decl(), 'Acme BV');
-    expect(csv).toContain('"73269098","Iron & Steel","tonne","60","120"');
-    expect(csv).toContain('"CBAM certificates to surrender","120"');
+    expect(csv).toContain('73269098,Iron & Steel,tonne,60,120');
+    expect(csv).toContain('CBAM certificates to surrender,120');
+    expect(declarationCsv(summariseYear([imp()], 2026), decl(), '-1+1')).toContain("Declarant,'-1+1,");
     expect(csv).toContain('Due 2027-09-30');
   });
 });

@@ -174,6 +174,13 @@ describe('shipmentIssues', () => {
     expect(issues).toHaveLength(3);
   });
 
+  it('does not treat a point with no area as small', () => {
+    const unknown: PlotRow = { ...plot, geometry: { type: 'Point', coordinates: [1, 1] }, area_ha: null };
+    const issues = shipmentIssues(shipment(), [unknown], [assessment()], ctx);
+    expect(issues.some((i) => i.level === 'warn' && /no area recorded/.test(i.message))).toBe(true);
+    expect(shipmentIssues(shipment(), [{ ...unknown, commodity: 'Cattle' }], [assessment()], ctx).some((i) => /no area/.test(i.message))).toBe(false);
+  });
+
   it('only reports warnings once filed', () => {
     expect(shipmentIssues(shipment({ status: 'filed', hs_code: null }), [plot], [assessment()], ctx)).toEqual([]);
   });

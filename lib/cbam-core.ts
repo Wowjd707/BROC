@@ -21,6 +21,7 @@
  */
 
 import type { CBAMSector } from './cbam-data';
+import { csvCell } from './csv-export';
 
 export interface ThresholdEntry { tonnes: number; source: string }
 
@@ -301,7 +302,6 @@ const fmt = (n: number, dp = 3) => (Math.round(n * 10 ** dp) / 10 ** dp).toStrin
 /** The declaration pack: one row per type of goods (Art. 6(2)(a)–(b)), then the certificate figures (c) and reports (d). */
 export function declarationCsv(s: YearSummary, d: DeclarationRow | null, operator: string): string {
   const c = certificatesFor(s, d);
-  const q = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const rows: unknown[][] = [
     ['CBAM annual declaration — working pack', `Year ${s.year}`, `Due ${s.due}`],
     ['Declarant', operator, d?.authorised_declarant_number ?? 'not recorded'],
@@ -321,5 +321,5 @@ export function declarationCsv(s: YearSummary, d: DeclarationRow | null, operato
     [],
     ['Net mass counting towards the threshold (t)', fmt(s.thresholdMass), `threshold ${s.threshold.tonnes} t`, s.threshold.source],
   ];
-  return rows.map((r) => r.map(q).join(',')).join('\n');
+  return rows.map((r) => r.map(csvCell).join(',')).join('\n');
 }

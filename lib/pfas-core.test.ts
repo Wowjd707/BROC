@@ -47,11 +47,12 @@ describe('declarationIssues', () => {
 describe('regimesFor', () => {
   const added = (markets: string[]) => decl({ status: 'intentionally_added', markets });
   it('puts a part sold in Minnesota or Maine with intentionally added PFAS under those states', () => {
-    expect(regimesFor(added(['US-MN', 'US-ME']), { country_of_origin: 'US' }).map((r) => r.code)).toEqual(['US-MN', 'US-ME']);
+    expect(regimesFor(added(['US-MN', 'US-ME']), { country_of_origin: 'US' }).map((r) => r.code)).toEqual(['US-MN-PFAS', 'US-ME-PFAS']);
   });
   it('flags US imports for TSCA review, but not US-made parts', () => {
     expect(regimesFor(added(['US-TX']), { country_of_origin: 'DE' }).map((r) => r.code)).toEqual(['EPA-PFAS-TSCA']);
     expect(regimesFor(added(['US-TX']), { country_of_origin: 'US' })).toEqual([]);
+    expect(regimesFor(added(['US-TX']), { country_of_origin: null }).map((r) => r.code)).toEqual(['EPA-PFAS-TSCA']);
   });
   it('touches nothing for a part without intentionally added PFAS', () => {
     expect(regimesFor(decl({ markets: ['US-MN'] }), { country_of_origin: 'CN' })).toEqual([]);
@@ -73,9 +74,15 @@ describe('inventoryCsv', () => {
     );
     const lines = csv.split('\n');
     expect(lines).toHaveLength(4);
-    expect(lines[1]).toContain('"PTFE","9002-84-0","Low-friction seal face","Shaft seal","1200–1500 mg per unit"');
-    expect(lines[1]).toContain('"US-MN DE"');
-    expect(lines[1]).toContain('"US-MN EPA-PFAS-TSCA"');
-    expect(lines[3]).toContain('"BOLT","","No declaration"');
+    expect(lines[1]).toContain('PTFE,9002-84-0,Low-friction seal face,Shaft seal,1200–1500 mg per unit');
+    expect(lines[1]).toContain(',US-MN DE,');
+    expect(lines[1]).toContain(',US-MN-PFAS EPA-PFAS-TSCA');
+    expect(lines[3]).toContain('BOLT,,No declaration');
+  });
+  it('never writes a supplier\'s text as a live formula', () => {
+    const csv = inventoryCsv([{ id: 'p1', part_number: 'PUMP', description: null, country_of_origin: 'DE' }],
+      [decl({ status: 'intentionally_added', evidence: '@SUM(A1)' })], [sub({ name: '+cmd' })]);
+    expect(csv).toContain(",'+cmd,");
+    expect(csv).toContain(",'@SUM(A1),");
   });
 });

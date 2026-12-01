@@ -15,6 +15,14 @@ describe('auth confirm helpers', () => {
     expect(safeNextPath('/\\evil.example')).toBe('/dashboard');
     expect(safeNextPath(null)).toBe('/dashboard');
   });
+  it('is not fooled by characters the URL parser strips', () => {
+    for (const raw of ['/\t/evil.example', '/\n/evil.example', '/\r/evil.example', '/ /evil.example', '/\u0000/evil.example']) {
+      const path = safeNextPath(raw);
+      expect(new URL(path, 'https://app.example').host).toBe('app.example');
+    }
+    expect(safeNextPath('/products/eudr?tab=plots#x')).toBe('/products/eudr?tab=plots#x');
+    expect(safeNextPath('/%09/evil.example')).toBe('/%09/evil.example');
+  });
   it('explains each outcome', () => {
     expect(confirmMessage('ok').tone).toBe('ok');
     expect(confirmMessage('expired').text).toMatch(/expired/);

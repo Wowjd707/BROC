@@ -26,12 +26,25 @@ export function asConfirmType(raw: string | null): ConfirmType | null {
 
 /**
  * A same-site path to continue to, or the dashboard. Refuses anything that
- * could leave the site: an absolute URL, a protocol-relative `//host`, or a
- * backslash some browsers treat as a slash.
+ * could leave the site: an absolute URL, a protocol-relative `//host`, a
+ * backslash some browsers treat as a slash, and any control character or
+ * whitespace. The last matters because the URL parser strips tabs and
+ * newlines: `/<tab>/evil.example` passes a `//` check and then resolves to
+ * `//evil.example`. As a final guard the path is resolved, and only kept if
+ * it stays on the same origin.
  */
 export function safeNextPath(raw: string | null): string {
   if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '/dashboard';
-  return raw;
+  if (/[\u0000-\u0020\u007f]/.test(raw)) return '/dashboard';
+  const base = 'https://same-site.invalid';
+  let url: URL;
+  try {
+    url = new URL(raw, base);
+  } catch {
+    return '/dashboard';
+  }
+  if (url.origin !== base) return '/dashboard';
+  return url.pathname + url.search + url.hash;
 }
 
 /** What the login page says after a confirmation attempt (?confirm=<code>). */

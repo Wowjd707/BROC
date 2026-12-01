@@ -402,6 +402,11 @@ export function shipmentIssues(
       block(`Plot "${p.name}" is in ${countryName(p.country_code)}, which is not listed as a country of production.`);
     }
     if (needsPolygon(p)) warn(`Plot "${p.name}" is recorded as a point but is over 4 hectares; it needs a polygon (Art. 2(28)).`);
+    // A point is only enough for 4 ha or less, so an unrecorded area is not "small".
+    const isPoint = p.geometry.type === 'Point' || p.geometry.type === 'MultiPoint';
+    if (isPoint && p.area_ha == null && !(p.commodity ?? '').toLowerCase().includes('cattle')) {
+      warn(`Plot "${p.name}" is a point with no area recorded; a point is enough only for plots of 4 hectares or less (Art. 2(28)).`);
+    }
   }
   for (const c of s.countries_of_production) {
     if (plots.length > 0 && !plots.some((p) => p.country_code === c) && s.upstream_references.length === 0) {

@@ -9,14 +9,14 @@ hole.
 
 ## Migration status
 
-Migrations **001–048** are in `supabase/migrations/` (there is no 034). Apply in
+Migrations **001–050** are in `supabase/migrations/` (there is no 034). Apply in
 order. `docs/INSTALL.md` is the step-by-step; `supabase/verify_install.sql`
 proves the result.
 
 | Range | Re-runnable? |
 | --- | --- |
 | 001–007 | **No** — apply once on a fresh database. 006 renames and drops columns. |
-| 008–048 | **Yes**, except 024 once 033 is applied (033 re-categorised the tracker; see INSTALL.md). Verified on PostgreSQL 17.5: 001–037 apply clean and 008–037 re-apply with only that exception failing. Verified on PostgreSQL 16.15: 001–040 apply clean, 038–040 re-apply, and all 33 checks in `verify_install.sql` pass. 041 is verified in PGlite only (applies, re-applies, trigger behaviour); check 34 covers it. Check 35 (added after a live database was found without 036) covers 036. 042–048 are verified in PGlite only (RLS, append-only behaviour, re-apply, for 045 the freeze on filed statements, for 046 the lock on a declared year, for 047 the lock on a reported country-year and for 048 the rule that an answer needs evidence); checks 36–42 cover them. `tests/verify-install.test.ts` now runs every check against a clean install. |
+| 008–050 | **Yes**, except 024 once 033 is applied (033 re-categorised the tracker; see INSTALL.md). Verified on PostgreSQL 17.5: 001–037 apply clean and 008–037 re-apply with only that exception failing. Verified on PostgreSQL 16.15: 001–040 apply clean, 038–040 re-apply, and all 33 checks in `verify_install.sql` pass. 041 is verified in PGlite only (applies, re-applies, trigger behaviour); check 34 covers it. Check 35 (added after a live database was found without 036) covers 036. 042–050 are verified in PGlite only (RLS, append-only behaviour, re-apply, for 045 the freeze on filed statements, for 046 the lock on a declared year, for 047 the lock on a reported country-year, for 048 the rule that an answer needs evidence, for 049 that a re-run never overwrites a reviewed tracker entry, and for 050 that an editor cannot reopen a submitted return); checks 36–44 cover them. `tests/verify-install.test.ts` now runs every check against a clean install. |
 
 018 is the one migration that can legitimately refuse to apply: it adds a
 uniqueness guarantee, so a database already holding ambiguous duplicate factor
@@ -120,8 +120,9 @@ half-applied script must be able to finish on a second run.
 - **PFAS rules are code with a verified date.** The Minnesota, Maine and TSCA
   rules in `lib/pfas-core.ts` were checked on the date they carry; these laws
   change often (Minnesota's reporting deadline and exclusions changed in 2026).
-  Re-verify before relying on them. The EU universal PFAS restriction is still
-  a proposal and is not modelled.
+  Re-verify before relying on them; each also sits in the regulatory tracker
+  under the same code (049), so the source watch flags changes. The EU
+  universal PFAS restriction is still a proposal and is not modelled.
 - **PPWR covers the EU rules only for EU Member States.** US state packaging
   EPR uses the same records, but each state's scheme rules, fees and reporting
   formats are not built in.

@@ -56,6 +56,11 @@ describe('EU rules', () => {
   it('is due 1 June of the next year and flags producers under 10 t (Art. 44(7), (8))', () => {
     expect(jurisdictionReport([place()], [comp()], 'DE', 2026)).toMatchObject({ due: '2027-06-01', smallProducer: true });
     expect(jurisdictionReport([place({ units: 100000 })], [comp()], 'DE', 2026).smallProducer).toBe(false);
+    // A part with no packaging recorded makes the total unknown, not small.
+    const partial = jurisdictionReport([place(), place({ id: 'x2', product_id: 'other' })], [comp()], 'DE', 2026);
+    expect(partial.partsWithoutPackaging).toEqual(['other']);
+    expect(partial.smallProducer).toBeNull();
+    expect(jurisdictionReport([place({ units: 100000 }), place({ id: 'x2', product_id: 'other' })], [comp()], 'DE', 2026).smallProducer).toBe(false);
   });
   it('orders countries by units placed', () => {
     expect(jurisdictionsFor([place({ jurisdiction: 'FR', units: 5 }), place({ units: 50 }), place({ jurisdiction: 'NL', units: 7 })], 2026)).toEqual(['DE', 'NL', 'FR']);
@@ -90,9 +95,11 @@ describe('reportCsv', () => {
   it('lays tonnes out in the Annex IX material columns by function', () => {
     const r = jurisdictionReport([place()], [comp()], 'DE', 2026);
     const csv = reportCsv(r, reg(), 'Acme BV');
-    expect(csv).toContain('"Glass (t)","Plastic (t)","Paper and cardboard (t)"');
-    expect(csv).toContain('"Sales packaging","0","0","1.2","0","0","0","0","1.2"');
+    expect(csv).toContain('Glass (t),Plastic (t),Paper and cardboard (t)');
+    expect(csv).toContain('Sales packaging,0,0,1.2,0,0,0,0,1.2');
     expect(csv).toContain('Due 2027-06-01');
     expect(csv).toContain('Registration DE123');
+    // A name someone typed is never a live formula in Excel.
+    expect(reportCsv(r, reg(), '=HYPERLINK("http://x")')).toContain(`"'=HYPERLINK(""http://x"")"`);
   });
 });

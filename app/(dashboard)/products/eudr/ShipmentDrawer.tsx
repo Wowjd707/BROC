@@ -16,6 +16,7 @@ import {
 } from '@/lib/eudr-core';
 import { regulationsForProduct } from '@/lib/compliance-core';
 import { CountryPicker } from './CountryPicker';
+import { rowsToCsv } from '@/lib/csv-export';
 import {
   download, hsFor, today,
   type Assessment, type Link, type Named, type Org, type Plot, type ProductRow, type RuleRow, type Shipment, type ValueRow,
@@ -75,7 +76,7 @@ export function ShipmentView({ shipment, onEdit, ...c }: Common & { shipment: Sh
   const base = `eudr-${shipment.reference.replace(/[^\w.-]+/g, '_')}`;
 
   function downloadStatement() {
-    const csv = ['Annex II point,Field,Value', ...fields.map((f) => [f.point, f.label, f.value].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))].join('\n');
+    const csv = rowsToCsv(['Annex II point', 'Field', 'Value'], fields.map((f) => [f.point, f.label, f.value]));
     download(`${base}-statement.csv`, csv, 'text/csv');
   }
 

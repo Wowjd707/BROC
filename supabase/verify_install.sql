@@ -1,7 +1,7 @@
 -- ============================================================
 -- Install verification
 -- ============================================================
--- Run this in the Supabase SQL editor after applying every migration (001–048). It answers one
+-- Run this in the Supabase SQL editor after applying every migration (001–050). It answers one
 -- question: did the install actually produce a working database?
 --
 -- Reads only. Safe to run at any time, on any environment, as often as you like.
@@ -442,6 +442,18 @@ checks(sort_key, check_name, status, detail) AS (
       AND EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'pfas_substances' AND policyname = 'pfas_substances_refs_own_org')
       THEN 'PASS' ELSE 'FAIL' END,
     'The PFAS dashboard and each part''s PFAS tab read these. Re-apply 048 if this fails.'
+
+  UNION ALL SELECT 43, 'Reference data — Minnesota and Maine PFAS laws tracked',
+    CASE WHEN (SELECT count(*) FROM regulatory_items WHERE code IN ('US-MN-PFAS','US-ME-PFAS')) = 2
+      THEN 'PASS' ELSE 'FAIL' END,
+    'The rules on each part''s PFAS tab carry these tracker codes, so the source watch covers them. Re-apply 049 if this fails.'
+
+  UNION ALL SELECT 44, 'Security — only an admin reopens a submitted CBAM declaration or EPR report',
+    CASE WHEN (SELECT count(*) FROM pg_policies
+                WHERE policyname IN ('cbam_declarations_status_admin', 'epr_reports_status_admin')
+                  AND qual LIKE '%draft%') = 2
+      THEN 'PASS' ELSE 'FAIL' END,
+    'Without 050 an editor can set a submitted return back to draft, unlocking the quantities behind it. Re-apply 050 if this fails.'
 )
 
 SELECT

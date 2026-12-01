@@ -8,6 +8,7 @@
  * a legal determination, and a part that appears under a regime is one to
  * check, not one found in breach.
  */
+import { csvCell } from './csv-export';
 
 export type PfasStatus = 'unknown' | 'none' | 'intentionally_added';
 export type PfasBasis = 'supplier_declaration' | 'test_report' | 'engineering_assessment' | 'other';
@@ -108,23 +109,24 @@ const soldInUs = (d: DeclarationRow) => d.markets.some((m) => m === 'US' || m.st
 
 /**
  * Each rule is re-verified against its sources before it is relied on; update
- * `verified` when you do. If the regulatory tracker holds the same law, change
- * both together.
+ * `verified` when you do. The codes are the regulatory tracker's item codes
+ * (migrations 024 and 049): the tracker's source watch flags a change to these
+ * laws, and when it does, update the rule here as well.
  */
 export const REGIMES: Regime[] = [
   {
-    code: 'US-MN',
+    code: 'US-MN-PFAS',
     name: 'Minnesota — Amara\'s Law (Minn. Stat. § 116.943)',
-    summary: 'Products sold in Minnesota with intentionally added PFAS are reported to the MPCA: initial reports were due 15 September 2026, then updates each year. Products made before 1 July 2023 are excluded from reporting (2026 amendment). Sale of any product with intentionally added PFAS is prohibited from 1 January 2032 unless the MPCA decides the use is currently unavoidable.',
+    summary: 'Products sold in Minnesota with intentionally added PFAS are reported to the MPCA: initial reports were due 15 September 2026 (14 December 2026 with an extension), then each 1 February. Products made before 1 July 2023 are excluded from reporting. Sale of any product with intentionally added PFAS is prohibited from 1 January 2032 unless the MPCA decides the use is currently unavoidable.',
     sources: [
-      { label: 'MPCA — PFAS in products', url: 'https://www.pca.state.mn.us/get-engaged/pfas-in-products' },
-      { label: 'Bergeson & Campbell — deadline extended to 15 September 2026', url: 'https://www.lawbc.com/minnesota-extends-pfas-reporting-deadline-to-september-15-2026-provides-resources-and-support-for-using-reporting-system/' },
+      { label: 'Minn. Stat. § 116.943', url: 'https://www.revisor.mn.gov/statutes/cite/116.943' },
+      { label: 'MPCA — PFAS use prohibitions and reporting', url: 'https://www.pca.state.mn.us/air-water-land-climate/pfas-use-prohibitions-and-reporting' },
     ],
     verified: '2026-11-24',
     applies: (d) => d.status === 'intentionally_added' && soldIn(d, 'US-MN'),
   },
   {
-    code: 'US-ME',
+    code: 'US-ME-PFAS',
     name: 'Maine — Products containing PFAS (38 M.R.S. § 1614)',
     summary: 'Sale of any product with intentionally added PFAS is prohibited from 1 January 2032 unless Maine DEP designates the use as currently unavoidable; some categories are prohibited earlier. Reporting applies only to products covered by a currently-unavoidable-use designation.',
     sources: [
@@ -137,13 +139,14 @@ export const REGIMES: Regime[] = [
   {
     code: 'EPA-PFAS-TSCA',
     name: 'US federal — TSCA section 8(a)(7) reporting (40 CFR part 705)',
-    summary: 'Manufacturers and importers of PFAS or PFAS-containing articles since 2011 report to EPA. The submission period starts on 31 January 2027 or 60 days after EPA\'s pending revision takes effect, whichever is earlier; the revision as proposed would exempt imported articles. Parts with PFAS imported into the US are flagged for review.',
+    summary: 'Manufacturers and importers of PFAS or PFAS-containing articles since 2011 report to EPA. The submission period starts on 31 January 2027 or 60 days after EPA\'s pending revision takes effect, whichever is earlier; the revision as proposed would exempt imported articles. Parts with PFAS imported into the US, or whose country of origin is not recorded, are flagged for review.',
     sources: [
       { label: 'Federal Register — start of the submission period (13 April 2026)', url: 'https://www.federalregister.gov/documents/2026/04/13/2026-07062/modification-to-the-start-of-the-submission-period-for-perfluoroalkyl-and-polyfluoroalkyl-substances' },
       { label: 'EPA — TSCA 8(a)(7) reporting', url: 'https://www.epa.gov/assessing-and-managing-chemicals-under-tsca/tsca-section-8a7-reporting-and-recordkeeping' },
     ],
     verified: '2026-11-24',
-    applies: (d, p) => d.status === 'intentionally_added' && soldInUs(d) && !!p.country_of_origin && p.country_of_origin !== 'US',
+    // An unrecorded origin is not "made in the US": it is flagged until someone says so.
+    applies: (d, p) => d.status === 'intentionally_added' && soldInUs(d) && p.country_of_origin !== 'US',
   },
 ];
 
@@ -163,7 +166,6 @@ export function inventoryCsv(
   parts: { id: string; part_number: string; description: string | null; country_of_origin: string | null }[],
   declarations: DeclarationRow[], substances: SubstanceRow[],
 ): string {
-  const q = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const rows: unknown[][] = [['Part', 'Description', 'Status', 'Substance', 'CAS number', 'Function', 'Where in the part', 'Amount', 'Markets', 'Basis', 'Evidence', 'Declared on', 'Regimes to check']];
   for (const p of parts) {
     const d = declarations.find((x) => x.product_id === p.id) ?? null;
@@ -174,5 +176,5 @@ export function inventoryCsv(
     if (mine.length === 0) rows.push([...base, '', '', '', '', '', ...tail]);
     for (const s of mine) rows.push([...base, s.name, s.cas_number ?? '', s.function ?? '', s.component ?? '', amount(s), ...tail]);
   }
-  return rows.map((r) => r.map(q).join(',')).join('\n');
+  return rows.map((r) => r.map(csvCell).join(',')).join('\n');
 }

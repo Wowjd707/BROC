@@ -91,6 +91,15 @@ describe('declarations', () => {
     expect(await errorOf(INS, [productA, '2027-01-05', 5])).toBeNull();
   });
 
+  it('cannot be reopened or edited by an editor once submitted', async () => {
+    await h.signIn(editorA);
+    await errorOf(`UPDATE cbam_declarations SET status='draft' WHERE year = 2026`);
+    await errorOf(`UPDATE cbam_declarations SET registry_reference='CHANGED' WHERE year = 2026`);
+    await h.asServiceRole();
+    const r = await h.db.query<{ status: string; registry_reference: string }>(`SELECT status, registry_reference FROM cbam_declarations WHERE year = 2026`);
+    expect(r.rows[0]).toEqual({ status: 'submitted', registry_reference: 'R1' });
+  });
+
   it('can be reopened by an admin, which unlocks the year', async () => {
     await h.signIn(adminA);
     expect(await errorOf(`UPDATE cbam_declarations SET status='draft' WHERE year = 2026`)).toBeNull();

@@ -50,14 +50,20 @@ export async function POST(req: NextRequest) {
 
   // Checked, not assumed: a supplier told "thank you" whose invitation never
   // flipped to submitted would be chased again for answers already given.
-  const { error: statusError } = await supabase
+  // Only the request that actually flips the status goes on to record product
+  // values: two submits racing (a double click, a retry) must not record the
+  // same answers on every product twice.
+  const { data: flipped, error: statusError } = await supabase
     .from('supplier_survey_invitations')
     .update({ status: 'submitted', submitted_at: new Date().toISOString() })
-    .eq('id', invitationId);
+    .eq('id', invitationId)
+    .neq('status', 'submitted')
+    .select('id');
   if (statusError) {
     console.error('[survey] submit failed marking the invitation:', statusError.message);
     return NextResponse.json({ error: 'Your submission could not be completed. Please try again.' }, { status: 500 });
   }
+  if (!flipped || flipped.length === 0) return NextResponse.json({ ok: true });
 
   // Answers that fill a compliance field are recorded on every product this
   // invitation asked about. Best-effort: the supplier's submission is already

@@ -21,6 +21,7 @@
  * Outside the EU (a US state's packaging EPR law, say) BROC adds up the same
  * tonnes but states no deadline or rule: those belong to that scheme.
  */
+import { csvCell } from './csv-export';
 
 export const MATERIALS = [
   { key: 'glass', label: 'Glass' },
@@ -144,6 +145,11 @@ export interface JurisdictionReport {
   total: number;
   /** Parts placed here with no packaging recorded: their tonnes are unknown, not zero. */
   partsWithoutPackaging: string[];
+  /**
+   * Under the 10-tonne threshold. Null outside the EU, and null when parts are
+   * missing packaging and the known tonnes are under it: the true total is
+   * unknown, so neither answer can be given.
+   */
   smallProducer: boolean | null;
   due: string | null;
 }
@@ -173,7 +179,7 @@ export function jurisdictionReport(
     jurisdiction, year, eu, units, tonnes, byFunction,
     reusableTonnes: reusable, singleUseTonnes: single, total,
     partsWithoutPackaging: [...missing],
-    smallProducer: eu ? total < SMALL_PRODUCER_TONNES : null,
+    smallProducer: !eu ? null : total >= SMALL_PRODUCER_TONNES ? false : missing.size > 0 ? null : true,
     due: eu ? `${year + 1}-06-01` : null,
   };
 }
@@ -206,7 +212,6 @@ const fmt = (n: number) => (Math.round(n * 1000) / 1000).toString();
 
 /** The report pack: the Annex IX, Part B, point 2 material columns, by packaging function. */
 export function reportCsv(r: JurisdictionReport, reg: RegistrationRow | null, operator: string): string {
-  const q = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const head = ['', ...MATERIALS.map((m) => `${m.label} (t)`), 'Total (t)'];
   const line = (label: string, by: ByMaterial) => [label, ...MATERIALS.map((m) => fmt(by[m.key])), fmt(Object.values(by).reduce((a, b) => a + b, 0))];
   const rows: unknown[][] = [
@@ -224,5 +229,5 @@ export function reportCsv(r: JurisdictionReport, reg: RegistrationRow | null, op
     ...(r.smallProducer ? [['Under 10 tonnes: reported under Annex IX, Part B, point 2 (Art. 44(8))']] : []),
     ...(r.partsWithoutPackaging.length ? [['Parts placed without packaging recorded — tonnes incomplete', r.partsWithoutPackaging.length]] : []),
   ];
-  return rows.map((x) => x.map(q).join(',')).join('\n');
+  return rows.map((x) => x.map(csvCell).join(',')).join('\n');
 }

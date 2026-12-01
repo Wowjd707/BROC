@@ -93,6 +93,15 @@ describe('placements and reports', () => {
     expect(await errorOf(PLACE, [productA, 'DE', 2027, null, 3])).toBeNull();
   });
 
+  it('an editor cannot reopen or edit a submitted report', async () => {
+    await h.signIn(editorA);
+    await errorOf(`UPDATE epr_reports SET status='draft' WHERE jurisdiction='DE' AND year=2026`);
+    await errorOf(`UPDATE epr_reports SET reference='CHANGED' WHERE jurisdiction='DE' AND year=2026`);
+    await h.asServiceRole();
+    const r = await h.db.query<{ status: string; reference: string }>(`SELECT status, reference FROM epr_reports WHERE jurisdiction='DE' AND year=2026`);
+    expect(r.rows[0]).toEqual({ status: 'submitted', reference: 'R1' });
+  });
+
   it('unlocks when an admin reopens the report, and keeps an audit trail', async () => {
     await h.signIn(adminA);
     expect(await errorOf(`UPDATE epr_reports SET status='draft' WHERE jurisdiction='DE' AND year=2026`)).toBeNull();

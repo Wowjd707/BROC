@@ -316,6 +316,13 @@ reader meets the caveat where it matters rather than only here.
   law-firm analysis rather than to the article text, because EUR-Lex serves
   metadata rather than full text to automated fetching. A human should read the
   OJ before these are relied on as legal fact.
+- **Minnesota and Maine PFAS** (`US-MN-PFAS`, `US-ME-PFAS`, added by migration
+  049 on 24 November 2026) — both states' currently-unavoidable-use rulemakings
+  were unresolved when researched, Minnesota's fee amounts and reporting system
+  were not on the pages read, and Maine's proposal-window dates are calculated
+  from DEP's 60- and 18-month rule rather than published. The same two laws
+  drive the rules on each part's PFAS tab (`REGIMES` in `lib/pfas-core.ts`,
+  same codes): when the watch flags a change to either, update both.
 - **US states** — Colorado, New Jersey and Illinois statuses come from an
   April 2025 source and their 2026-session outcomes are unverified. No
   Washington enterprise-level bill was found either way.

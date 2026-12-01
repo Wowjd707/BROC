@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient, createServiceClient } from '@/lib/supabase/server';
+import { safeNextPath } from '@/lib/auth-confirm-core';
 import { decideProvisioning, splitDisplayName, type DomainMapping } from '@/lib/sso-core';
 
 /**
@@ -26,14 +27,6 @@ import { decideProvisioning, splitDisplayName, type DomainMapping } from '@/lib/
  * anyone pick their own organization.
  */
 
-/** Reject absolute URLs and protocol-relative paths: an open redirect is a phishing primitive. */
-function safeRedirectPath(raw: string | null): string {
-  if (!raw) return '/dashboard';
-  if (!raw.startsWith('/')) return '/dashboard';
-  if (raw.startsWith('//')) return '/dashboard';
-  if (raw.includes('\\')) return '/dashboard';
-  return raw;
-}
 
 function refuse(request: NextRequest, reason: string): NextResponse {
   const url = new URL('/login', request.url);
@@ -44,7 +37,9 @@ function refuse(request: NextRequest, reason: string): NextResponse {
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const code = searchParams.get('code');
-  const next = safeRedirectPath(searchParams.get('next'));
+  // An open redirect is a phishing primitive; lib/auth-confirm-core.ts says
+  // what the guard refuses and why.
+  const next = safeNextPath(searchParams.get('next'));
 
   // The identity provider itself refused (consent declined, policy block).
   const providerError = searchParams.get('error');

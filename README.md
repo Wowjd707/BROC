@@ -299,7 +299,7 @@ cp .env.example .env.local
 
 ### 3. Apply the database schema
 
-Run the numbered migrations in `supabase/migrations/` (**001–048**) in order.
+Run the numbered migrations in `supabase/migrations/` (**001–050**) in order.
 Either with the Supabase CLI:
 
 ```bash
@@ -444,7 +444,7 @@ lib/                     business logic + Supabase clients (~53 modules)
   supabase/              client/server/service clients + generated types
   *-core.ts              pure, I/O-free logic with paired *-core.test.ts
 supabase/
-  migrations/            001–048, numbered SQL (source of truth for schema)
+  migrations/            001–050, numbered SQL (source of truth for schema)
   seed.sql               standalone demo org
   seed_demo.sql          demo data for your existing org (recommended)
 deploy/                  Dockerfile, compose, migration runner, preflight
