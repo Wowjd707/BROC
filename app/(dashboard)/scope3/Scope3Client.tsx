@@ -13,6 +13,9 @@ import { scoreBand, type SupplierDeclaration, type SupplierScore } from '@/lib/s
 import { EvidenceCell } from '@/components/evidence/EvidencePanel';
 import { evidenceCountKey } from '@/lib/evidence-core';
 import { Scope3Drawer } from './Scope3Drawer';
+import { CorrectEntryDialog } from '@/components/entries/CorrectEntryDialog';
+import { EntryRowActions } from '@/components/entries/EntryRowActions';
+import { isInClosedYear, reportingYearOf, yearLabel } from '@/lib/period-close-core';
 import { FactorImportDialog } from './FactorImportDialog';
 import { Plus, AlertCircle, Upload } from 'lucide-react';
 
@@ -34,6 +37,9 @@ interface Props {
   supplierScores: SupplierScore[];
   organizationId: string | null;
   evidenceCounts: Record<string, number>;
+  /** Closed reporting years and the month the year starts: entries in them are locked. */
+  closedYears: number[];
+  fyStart: number;
 }
 
 const BAND_BADGE: Record<string, 'default' | 'blue' | 'warning' | 'secondary'> = {
@@ -51,7 +57,7 @@ const QUALITY_BADGE: Record<string, 'default' | 'secondary' | 'warning'> = {
 
 export function Scope3Client({
   userRole, scopeLabel, currentYear, initialEntries, categories, factors, suppliers, sites,
-  declarations, supplierScores, organizationId, evidenceCounts,
+  declarations, supplierScores, organizationId, evidenceCounts, closedYears, fyStart,
 }: Props) {
   const router = useRouter();
   const canEdit = userRole === 'admin' || userRole === 'editor';
@@ -61,6 +67,9 @@ export function Scope3Client({
   const [presetCategory, setPresetCategory] = useState<number | undefined>(undefined);
   const [factorImportOpen, setFactorImportOpen] = useState(false);
   const [presetDeclaration, setPresetDeclaration] = useState<SupplierDeclaration | undefined>(undefined);
+  const [correcting, setCorrecting] = useState<EntryRow | null>(null);
+  const lockedYear = (date: string) =>
+    isInClosedYear(date, closedYears, fyStart) ? yearLabel(reportingYearOf(date, fyStart), fyStart) : null;
 
   const categoryMeta = useMemo(
     () => new Map(categories.map(c => [c.category_number, c])),
@@ -249,14 +258,21 @@ export function Scope3Client({
                           <Badge variant={QUALITY_BADGE[e.data_quality] ?? 'secondary'}>{e.data_quality}</Badge>
                         </td>
                         <td className="px-4 py-3">
-                          <EvidenceCell
-                            recordType="scope3_entry"
-                            recordId={e.id}
-                            title={`Category ${e.category_number} · ${e.description || 'no description'} · ${formatDate(e.entry_date)}`}
-                            organizationId={organizationId}
+                          <EntryRowActions
                             canEdit={canEdit}
-                            initialCount={evidenceCounts[evidenceCountKey('scope3_entry', e.id)] ?? 0}
-                          />
+                            closedYearLabel={lockedYear(e.entry_date)}
+                            correctionReason={(e as { correction_reason?: string | null }).correction_reason}
+                            onCorrect={() => setCorrecting(e)}
+                          >
+                            <EvidenceCell
+                              recordType="scope3_entry"
+                              recordId={e.id}
+                              title={`Category ${e.category_number} · ${e.description || 'no description'} · ${formatDate(e.entry_date)}`}
+                              organizationId={organizationId}
+                              canEdit={canEdit}
+                              initialCount={evidenceCounts[evidenceCountKey('scope3_entry', e.id)] ?? 0}
+                            />
+                          </EntryRowActions>
                         </td>
                       </tr>
                     ))}
@@ -463,6 +479,17 @@ export function Scope3Client({
       />
 
       <FactorImportDialog open={factorImportOpen} onClose={() => setFactorImportOpen(false)} />
+      <CorrectEntryDialog
+        table="scope3_entries"
+        entry={correcting as never}
+        sites={sites}
+        onClose={() => setCorrecting(null)}
+        onSaved={(entry) => {
+          setEntries((prev) => prev.map((x) => (x.id === entry.id ? (entry as unknown as EntryRow) : x)));
+          setCorrecting(null);
+          router.refresh();
+        }}
+      />
     </div>
   );
 }

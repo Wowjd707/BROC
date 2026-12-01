@@ -8,10 +8,12 @@ import { createClient } from '@/lib/supabase/client';
 import { reportingYearRange } from '@/lib/utils';
 import { SCOPE3_CATEGORIES } from '@/lib/scope3';
 import { lastContactedAt } from '@/lib/survey-questions-core';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
+import { YearCloseCard } from './YearCloseCard';
+import type { PeriodEventLike } from '@/lib/period-close-core';
 
 interface Props {
   availableYears: number[];
@@ -22,6 +24,11 @@ interface Props {
   /** null = all sites. [] = the current scope matches nothing. */
   scopeSiteIds: string[] | null;
   scopeLabel: string;
+  /** Every close and reopen of a reporting year, oldest first. */
+  periodEvents: PeriodEventLike[];
+  isAdmin: boolean;
+  /** Names of the people who closed or reopened a year, by user id. */
+  people: Record<string, string>;
 }
 
 // ─── CSV helpers ──────────────────────────────────────────────────────────────
@@ -43,6 +50,7 @@ function downloadCsv(content: string, filename: string) {
 
 export function ReportsClient({
   availableYears, currentYear, fyStart, orgName, sites, scopeSiteIds, scopeLabel,
+  periodEvents, isAdmin, people,
 }: Props) {
   /**
    * Apply the sidebar's reporting scope to an export query. Exports must honour
@@ -451,6 +459,8 @@ export function ReportsClient({
           </Select>
         </div>
       </div>
+
+      <YearCloseCard year={Number(selectedYear)} fyStart={fyStart} events={periodEvents} isAdmin={isAdmin} people={people} />
 
       {/* Report cards */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

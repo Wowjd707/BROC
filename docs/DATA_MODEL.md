@@ -304,6 +304,30 @@ letters are kept, since mangling accented filenames would be a daily annoyance
 in the European market this is built for. The sanitized name is what gets stored
 *and* displayed, so the name in the UI always denotes the bytes in the path.
 
+### Corrections and closed reporting years *(migration 051)*
+
+`emission_entries`, `ehs_entries` and `scope3_entries` gain `corrected_at`,
+`corrected_by` and `correction_reason` (a correction must carry a reason of at
+least five characters, by CHECK). They describe the latest correction; every
+earlier one is in `audit_log`.
+
+`reporting_period_events` is the append-only history of closing and reopening
+reporting years: `year`, `action` (`close` / `reopen`), `note` (optional on a
+close; on a reopen the required reason), `seq` (orders events; a year is closed
+when its latest event is a close), `created_by`, `created_at`, and on a close
+`entries` (every entry and business metric value in the year, with the fields
+in `SNAPSHOT_FIELDS`), `entry_count` and `figures` (the headline figures,
+recorded once). There is no INSERT, UPDATE or DELETE policy: rows are written
+only by `close_reporting_year()`, `reopen_reporting_year()` and
+`record_close_figures()`, which check the caller is an admin of the
+organization.
+
+A **reporting year** starts in `organizations.reporting_year_start` and is named
+by the calendar year it starts in. While a year is closed, triggers refuse any
+insert, update or delete of an emission, EHS or Scope 3 entry dated in it (or
+moved into or out of it) and of a business metric value for it, and the
+organization's `reporting_year_start` cannot change.
+
 ### `audit_log`
 Append-only change history. A generic `record_audit()` trigger records every
 insert/update/delete on `emission_entries`, `ehs_entries`, `goals`, and
@@ -791,6 +815,7 @@ date it was last verified.
 | 048 | PFAS: `pfas_declarations` (one per part; any answer but unknown needs basis, evidence and date), `pfas_substances`; capability rows for US and EU PFAS at `/products/pfas` |
 | 049 | Regulatory tracker content: Minnesota (`US-MN-PFAS`) and Maine (`US-ME-PFAS`) PFAS-in-products laws, sourced and verified 24 November 2026, linked to PFAS declarations in the capability map. Inserts only; a re-run never overwrites an entry updated since |
 | 050 | Security fix: only an admin may update a submitted CBAM declaration or EPR report, so an editor can no longer reopen one (which unlocked its imports or packaging quantities) |
+| 051 | Corrections in place (`corrected_at`, `corrected_by`, `correction_reason` on the three entry tables) and closing a reporting year: `reporting_period_events`, the lock triggers on entries and business metric values, and the close, reopen and record-figures functions |
 
 ## Applying migrations
 

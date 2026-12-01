@@ -748,6 +748,9 @@ export type Database = {
       }
       ehs_entries: {
         Row: {
+          corrected_at: string | null
+          corrected_by: string | null
+          correction_reason: string | null
           created_at: string
           created_by: string | null
           data_quality: string
@@ -766,6 +769,9 @@ export type Database = {
           unit_normalized: string
         }
         Insert: {
+          corrected_at?: string | null
+          corrected_by?: string | null
+          correction_reason?: string | null
           created_at?: string
           created_by?: string | null
           data_quality?: string
@@ -784,6 +790,9 @@ export type Database = {
           unit_normalized: string
         }
         Update: {
+          corrected_at?: string | null
+          corrected_by?: string | null
+          correction_reason?: string | null
           created_at?: string
           created_by?: string | null
           data_quality?: string
@@ -827,6 +836,9 @@ export type Database = {
       }
       emission_entries: {
         Row: {
+          corrected_at: string | null
+          corrected_by: string | null
+          correction_reason: string | null
           accounting_method: string
           co2e_kg: number
           co2e_kg_location_based: number | null
@@ -859,6 +871,9 @@ export type Database = {
           unit_normalized: string
         }
         Insert: {
+          corrected_at?: string | null
+          corrected_by?: string | null
+          correction_reason?: string | null
           accounting_method?: string
           co2e_kg: number
           co2e_kg_location_based?: number | null
@@ -891,6 +906,9 @@ export type Database = {
           unit_normalized: string
         }
         Update: {
+          corrected_at?: string | null
+          corrected_by?: string | null
+          correction_reason?: string | null
           accounting_method?: string
           co2e_kg?: number
           co2e_kg_location_based?: number | null
@@ -2710,6 +2728,48 @@ export type Database = {
           },
         ]
       }
+      reporting_period_events: {
+        Row: {
+          action: string
+          created_at: string
+          created_by: string | null
+          entries: Json | null
+          entry_count: number | null
+          figures: Json | null
+          id: string
+          note: string | null
+          organization_id: string
+          seq: number
+          year: number
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          created_by?: string | null
+          entries?: Json | null
+          entry_count?: number | null
+          figures?: Json | null
+          id?: string
+          note?: string | null
+          organization_id: string
+          seq?: never
+          year: number
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          created_by?: string | null
+          entries?: Json | null
+          entry_count?: number | null
+          figures?: Json | null
+          id?: string
+          note?: string | null
+          organization_id?: string
+          seq?: never
+          year?: number
+        }
+        Relationships: []
+      }
       requirement_topics: {
         Row: {
           requirement_id: string
@@ -2826,6 +2886,9 @@ export type Database = {
       }
       scope3_entries: {
         Row: {
+          corrected_at: string | null
+          corrected_by: string | null
+          correction_reason: string | null
           activity_unit: string
           activity_value: number
           calculation_method: string
@@ -2849,6 +2912,9 @@ export type Database = {
           supplier_id: string | null
         }
         Insert: {
+          corrected_at?: string | null
+          corrected_by?: string | null
+          correction_reason?: string | null
           activity_unit: string
           activity_value: number
           calculation_method: string
@@ -2872,6 +2938,9 @@ export type Database = {
           supplier_id?: string | null
         }
         Update: {
+          corrected_at?: string | null
+          corrected_by?: string | null
+          correction_reason?: string | null
           activity_unit?: string
           activity_value?: number
           calculation_method?: string
@@ -3907,7 +3976,10 @@ export type Database = {
       auth_in_sandbox: { Args: never; Returns: boolean }
       auth_org_id: { Args: never; Returns: string }
       auth_user_role: { Args: never; Returns: string }
+      close_reporting_year: { Args: { p_year: number; p_note?: string | null }; Returns: string }
       provision_sandbox: { Args: never; Returns: string }
+      record_close_figures: { Args: { p_event: string; p_figures: Json }; Returns: undefined }
+      reopen_reporting_year: { Args: { p_year: number; p_reason: string }; Returns: string }
       reset_sandbox: { Args: never; Returns: string }
       set_active_organization: { Args: { target: string }; Returns: string }
     }
@@ -4091,3 +4163,4 @@ export type RequirementTopic      = Database['public']['Tables']['requirement_to
 export type EvidenceAttachment    = Database['public']['Tables']['evidence_attachments']['Row'];
 export type MaterialityAssessment = Database['public']['Tables']['materiality_assessments']['Row'];
 export type TopicAssessment       = Database['public']['Tables']['topic_assessments']['Row'];
+export type ReportingPeriodEvent = Database['public']['Tables']['reporting_period_events']['Row'];

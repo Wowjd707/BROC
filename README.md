@@ -196,6 +196,10 @@ see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 - **Audit trail** — trigger-based append-only log, CSV export, basis-of-preparation
   appendix on every report, and supporting-document attachments (private
   storage, signed reads) on every record that carries a reported figure.
+- **Corrections and year close** — correct any entry in place with a reason
+  (recalculated, documents kept, history shown); close a reporting year so the
+  database refuses any change to it, keeping the entries and figures at close;
+  reopen with a reason and see exactly what changed since.
 
 **Supply chain**
 
@@ -299,7 +303,7 @@ cp .env.example .env.local
 
 ### 3. Apply the database schema
 
-Run the numbered migrations in `supabase/migrations/` (**001–050**) in order.
+Run the numbered migrations in `supabase/migrations/` (**001–051**) in order.
 Either with the Supabase CLI:
 
 ```bash
@@ -444,7 +448,7 @@ lib/                     business logic + Supabase clients (~53 modules)
   supabase/              client/server/service clients + generated types
   *-core.ts              pure, I/O-free logic with paired *-core.test.ts
 supabase/
-  migrations/            001–050, numbered SQL (source of truth for schema)
+  migrations/            001–051, numbered SQL (source of truth for schema)
   seed.sql               standalone demo org
   seed_demo.sql          demo data for your existing org (recommended)
 deploy/                  Dockerfile, compose, migration runner, preflight

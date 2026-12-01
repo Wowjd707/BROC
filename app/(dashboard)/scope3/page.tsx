@@ -5,6 +5,7 @@ import { getSupplierDataOverview } from '@/lib/supplier-data';
 import { resolveScope, applyScope } from '@/lib/scope-filter';
 import { evidenceOrganizationId, loadEvidenceCounts } from '@/lib/evidence';
 import { Scope3Client } from './Scope3Client';
+import { loadPeriods } from '@/lib/period-close';
 import { activeOrg } from '@/lib/active-org';
 
 export default async function Scope3Page({
@@ -54,7 +55,7 @@ export default async function Scope3Page({
       supabase.from('sites').select('id, name').eq('is_active', true).order('name'),
     ]);
 
-  const supplierData = await getSupplierDataOverview(curYear);
+  const [supplierData, periods] = await Promise.all([getSupplierDataOverview(curYear), loadPeriods()]);
 
   const evidenceCounts = await loadEvidenceCounts('scope3_entry', (entries ?? []).map((e) => e.id));
 
@@ -72,6 +73,8 @@ export default async function Scope3Page({
       sites={sites ?? []}
       declarations={supplierData.declarations}
       supplierScores={supplierData.scores}
+      closedYears={periods.closed}
+      fyStart={periods.fyStart}
     />
   );
 }

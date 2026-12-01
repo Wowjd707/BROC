@@ -1,7 +1,7 @@
 -- ============================================================
 -- Install verification
 -- ============================================================
--- Run this in the Supabase SQL editor after applying every migration (001–050). It answers one
+-- Run this in the Supabase SQL editor after applying every migration (001–051). It answers one
 -- question: did the install actually produce a working database?
 --
 -- Reads only. Safe to run at any time, on any environment, as often as you like.
@@ -454,6 +454,19 @@ checks(sort_key, check_name, status, detail) AS (
                   AND qual LIKE '%draft%') = 2
       THEN 'PASS' ELSE 'FAIL' END,
     'Without 050 an editor can set a submitted return back to draft, unlocking the quantities behind it. Re-apply 050 if this fails.'
+
+  UNION ALL SELECT 45, 'Corrections and year close — history table, lock on every entry table',
+    CASE WHEN to_regclass('public.reporting_period_events') IS NOT NULL
+          AND (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.reporting_period_events'::regclass)
+          AND (SELECT count(*) FROM pg_trigger
+                WHERE tgname IN ('trg_emission_entries_lock_closed_year', 'trg_ehs_entries_lock_closed_year',
+                                 'trg_scope3_entries_lock_closed_year', 'trg_business_metric_values_lock_closed_year')) = 4
+          AND (SELECT count(*) FROM information_schema.columns
+                WHERE table_schema = 'public' AND column_name = 'correction_reason'
+                  AND table_name IN ('emission_entries', 'ehs_entries', 'scope3_entries')) = 3
+          AND to_regprocedure('public.close_reporting_year(integer, text)') IS NOT NULL
+      THEN 'PASS' ELSE 'FAIL' END,
+    'Closing a reporting year and correcting an entry need these. Re-apply 051 if this fails.'
 )
 
 SELECT

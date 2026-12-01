@@ -14,6 +14,9 @@ import { Plus, Building2, Info } from 'lucide-react';
 import type { DerivedRate, MetricDefinition } from '@/lib/social-metrics-core';
 import { EvidenceCell } from '@/components/evidence/EvidencePanel';
 import { evidenceCountKey } from '@/lib/evidence-core';
+import { CorrectEntryDialog } from '@/components/entries/CorrectEntryDialog';
+import { EntryRowActions } from '@/components/entries/EntryRowActions';
+import { isInClosedYear, reportingYearOf, yearLabel } from '@/lib/period-close-core';
 
 interface CatalogRow {
   metric_type: string;
@@ -38,6 +41,9 @@ interface EntryRow {
   quantity_normalized: number;
   unit_normalized: string;
   notes: string | null;
+  data_quality?: string | null;
+  estimation_method?: string | null;
+  correction_reason?: string | null;
   sites: { name: string } | null;
 }
 
@@ -57,6 +63,9 @@ interface Props {
   organizationId: string | null;
   evidenceCounts: Record<string, number>;
   scopeIsFiltered: boolean;
+  /** Closed reporting years and the month the year starts: entries in them are locked. */
+  closedYears: number[];
+  fyStart: number;
 }
 
 const FAMILY_LABELS: Record<string, string> = {
@@ -64,15 +73,17 @@ const FAMILY_LABELS: Record<string, string> = {
 };
 const FAMILY_ORDER = ['safety', 'workforce', 'training', 'governance'];
 
-const ORG_LEVEL = '__org__';
-
 export function SocialClient({
   sites, entries, catalog, fallbackCatalog, rates, aggregates,
   year, periodLabel, userRole, organizationId, evidenceCounts, scopeIsFiltered, totalEntries,
+  closedYears, fyStart,
 }: Props) {
   const router = useRouter();
   const { toast } = useToast();
   const canEdit = userRole === 'admin' || userRole === 'editor';
+  const [correcting, setCorrecting] = useState<EntryRow | null>(null);
+  const lockedYear = (date: string) =>
+    isInClosedYear(date, closedYears, fyStart) ? yearLabel(reportingYearOf(date, fyStart), fyStart) : null;
 
   // The database catalog is authoritative; the compiled-in list is the fallback
   // for a database where migration 023's seed has not been applied yet. They
@@ -379,14 +390,21 @@ export function SocialClient({
                       </Td>
                       <Td className="text-gray-500">{e.notes ?? ''}</Td>
                       <Td>
-                        <EvidenceCell
-                          recordType="ehs_entry"
-                          recordId={e.id}
-                          title={`${m?.label ?? e.source_type} · ${e.entry_date}`}
-                          organizationId={organizationId}
+                        <EntryRowActions
                           canEdit={canEdit}
-                          initialCount={evidenceCounts[evidenceCountKey('ehs_entry', e.id)] ?? 0}
-                        />
+                          closedYearLabel={lockedYear(e.entry_date)}
+                          correctionReason={e.correction_reason}
+                          onCorrect={() => setCorrecting(e)}
+                        >
+                          <EvidenceCell
+                            recordType="ehs_entry"
+                            recordId={e.id}
+                            title={`${m?.label ?? e.source_type} · ${e.entry_date}`}
+                            organizationId={organizationId}
+                            canEdit={canEdit}
+                            initialCount={evidenceCounts[evidenceCountKey('ehs_entry', e.id)] ?? 0}
+                          />
+                        </EntryRowActions>
                       </Td>
                     </tr>
                   );
@@ -396,6 +414,17 @@ export function SocialClient({
           </div>
         </Card>
       </section>
+      <CorrectEntryDialog
+        table="ehs_entries"
+        entry={correcting as never}
+        sites={sites}
+        onClose={() => setCorrecting(null)}
+        onSaved={(_entry, changes) => {
+          setCorrecting(null);
+          toast(`Corrected: ${changes.map((c) => c.label).join(', ') || 'entry updated'}.`, 'success');
+          router.refresh();
+        }}
+      />
     </div>
   );
 }

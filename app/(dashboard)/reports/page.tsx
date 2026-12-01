@@ -2,6 +2,7 @@ import { createServerClient } from '@/lib/supabase/server';
 import { ReportsClient } from './ReportsClient';
 import { resolveScope } from '@/lib/scope-filter';
 import { activeOrg } from '@/lib/active-org';
+import { loadPeriods } from '@/lib/period-close';
 
 export default async function ReportsPage({
   searchParams,
@@ -29,6 +30,15 @@ export default async function ReportsPage({
   // Provide years dropdown for the past 5 years
   const availableYears = Array.from({ length: 5 }, (_, i) => curYear - i);
 
+  const periods = await loadPeriods();
+  const actorIds = [...new Set(periods.events.map((e) => e.created_by).filter((x): x is string => !!x))];
+  const { data: actors } = actorIds.length
+    ? await supabase.from('users').select('id, first_name, last_name, email').in('id', actorIds)
+    : { data: [] };
+  const people = Object.fromEntries((actors ?? []).map((u) => [
+    u.id, [u.first_name, u.last_name].filter(Boolean).join(' ').trim() || u.email,
+  ]));
+
 
 
   return (
@@ -40,6 +50,9 @@ export default async function ReportsPage({
       sites={scope.sites}
       scopeSiteIds={scope.siteIds}
       scopeLabel={scope.label}
+      periodEvents={periods.events}
+      isAdmin={userProfile?.role === 'admin'}
+      people={people}
     />
   );
 }

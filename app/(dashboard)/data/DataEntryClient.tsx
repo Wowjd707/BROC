@@ -18,8 +18,11 @@ import { EvidenceCell } from '@/components/evidence/EvidencePanel';
 import { evidenceCountKey, type EvidenceRecordType } from '@/lib/evidence-core';
 import { sourceLabel } from '@/lib/source-labels';
 import Link from 'next/link';
-import { Plus, Trash2, FileText, Droplets, Recycle, Upload, Stethoscope, SlidersHorizontal } from 'lucide-react';
+import { Plus, FileText, Droplets, Recycle, Upload, Stethoscope, SlidersHorizontal } from 'lucide-react';
 import type { EmissionEntry, EhsEntry } from '@/lib/supabase/types';
+import { CorrectEntryDialog } from '@/components/entries/CorrectEntryDialog';
+import { EntryRowActions } from '@/components/entries/EntryRowActions';
+import { isInClosedYear, reportingYearOf, yearLabel } from '@/lib/period-close-core';
 
 interface Site { id: string; name: string; city: string | null; state: string | null; zip_code: string | null; }
 interface RefrigerantFactor { refrigerant_code: string; refrigerant_name: string; gwp_100_year: number; is_montreal_protocol?: boolean; }
@@ -38,6 +41,9 @@ interface Props {
   dateTo: string | null;
   /** Most rows the server returned per list: 200 latest, or 1,000 in a range. */
   rowLimit: number;
+  /** Closed reporting years and the month the year starts: entries in them are locked. */
+  closedYears: number[];
+  fyStart: number;
 }
 
 /**
@@ -60,7 +66,7 @@ function methodLabel(e: { scope: string; accounting_method: string; scope2_marke
 
 export function DataEntryClient({
   sites, initialEmissions, initialEhsEntries, refrigerantFactors,
-  organizationId, userRole, initialEvidenceCounts, dateFrom, dateTo, rowLimit,
+  organizationId, userRole, initialEvidenceCounts, dateFrom, dateTo, rowLimit, closedYears, fyStart,
 }: Props) {
   const router = useRouter();
   const pathname = usePathname();
@@ -78,6 +84,11 @@ export function DataEntryClient({
   const [importOpen, setImportOpen]                 = useState(false);
 
   const [deletingEntry, setDeletingEntry] = useState<{ id: string; table: 'emission_entries' | 'ehs_entries' } | null>(null);
+  const [correcting, setCorrecting] = useState<{ table: 'emission_entries' | 'ehs_entries'; entry: Record<string, unknown> & { id: string } } | null>(null);
+
+  /** "2025" when the entry's reporting year is closed, else null. */
+  const lockedYear = (date: string) =>
+    isInClosedYear(date, closedYears, fyStart) ? yearLabel(reportingYearOf(date, fyStart), fyStart) : null;
 
   // Counts come from the server so every row shows its state without a query
   // per row. Each cell tracks its own from there.
@@ -364,16 +375,15 @@ export function DataEntryClient({
                           </span>
                         </td>
                         <td className="px-4 py-3">
-                          <div className="flex items-center justify-end gap-0.5">
+                          <EntryRowActions
+                            canEdit={canEdit}
+                            closedYearLabel={lockedYear(e.entry_date)}
+                            correctionReason={e.correction_reason}
+                            onCorrect={() => setCorrecting({ table: 'emission_entries', entry: e as never })}
+                            onDelete={() => setDeletingEntry({ id: e.id, table: 'emission_entries' })}
+                          >
                             {evidenceCell('emission_entry', e.id, `${sourceLabel(e.source_type)} · ${formatDate(e.entry_date)} · ${e.sites?.name ?? 'no site'}`)}
-                            <button
-                              onClick={() => setDeletingEntry({ id: e.id, table: 'emission_entries' })}
-                              className="p-1.5 rounded text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors"
-                              title="Delete entry"
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
+                          </EntryRowActions>
                         </td>
                       </tr>
                     ))}
@@ -426,15 +436,15 @@ export function DataEntryClient({
                           {fmt(e.quantity_normalized)}
                         </td>
                         <td className="px-4 py-3">
-                          <div className="flex items-center justify-end gap-0.5">
+                          <EntryRowActions
+                            canEdit={canEdit}
+                            closedYearLabel={lockedYear(e.entry_date)}
+                            correctionReason={e.correction_reason}
+                            onCorrect={() => setCorrecting({ table: 'ehs_entries', entry: e as never })}
+                            onDelete={() => setDeletingEntry({ id: e.id, table: 'ehs_entries' })}
+                          >
                             {evidenceCell('ehs_entry', e.id, `${sourceLabel(e.source_type)} · ${formatDate(e.entry_date)} · ${e.sites?.name ?? 'no site'}`)}
-                            <button
-                              onClick={() => setDeletingEntry({ id: e.id, table: 'ehs_entries' })}
-                              className="p-1.5 rounded text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors"
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
+                          </EntryRowActions>
                         </td>
                       </tr>
                     ))}
@@ -494,15 +504,15 @@ export function DataEntryClient({
                           {fmt(e.quantity_normalized)}
                         </td>
                         <td className="px-4 py-3">
-                          <div className="flex items-center justify-end gap-0.5">
+                          <EntryRowActions
+                            canEdit={canEdit}
+                            closedYearLabel={lockedYear(e.entry_date)}
+                            correctionReason={e.correction_reason}
+                            onCorrect={() => setCorrecting({ table: 'ehs_entries', entry: e as never })}
+                            onDelete={() => setDeletingEntry({ id: e.id, table: 'ehs_entries' })}
+                          >
                             {evidenceCell('ehs_entry', e.id, `${sourceLabel(e.source_type)} · ${formatDate(e.entry_date)} · ${e.sites?.name ?? 'no site'}`)}
-                            <button
-                              onClick={() => setDeletingEntry({ id: e.id, table: 'ehs_entries' })}
-                              className="p-1.5 rounded text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors"
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
+                          </EntryRowActions>
                         </td>
                       </tr>
                     ))}
@@ -535,6 +545,21 @@ export function DataEntryClient({
         onSaved={(entry) => setEhsEntries((prev) => [entry as (typeof prev)[number], ...prev])}
       />
       <ImportDialog open={importOpen} onClose={() => setImportOpen(false)} />
+      <CorrectEntryDialog
+        table={correcting?.table ?? 'emission_entries'}
+        entry={correcting?.entry ?? null}
+        sites={sites}
+        onClose={() => setCorrecting(null)}
+        onSaved={(entry, changes) => {
+          if (correcting?.table === 'emission_entries') {
+            setEmissions((prev) => prev.map((x) => (x.id === entry.id ? (entry as unknown as (typeof prev)[number]) : x)));
+          } else {
+            setEhsEntries((prev) => prev.map((x) => (x.id === entry.id ? (entry as unknown as (typeof prev)[number]) : x)));
+          }
+          setCorrecting(null);
+          toast(`Corrected: ${changes.map((c) => c.label).join(', ') || 'entry updated'}.`, 'success');
+        }}
+      />
 
 
       <ConfirmDialog

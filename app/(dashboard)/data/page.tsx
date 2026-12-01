@@ -2,6 +2,7 @@ import { createServerClient } from '@/lib/supabase/server';
 import { DataEntryClient } from './DataEntryClient';
 import { resolveScope, applyScope } from '@/lib/scope-filter';
 import { evidenceOrganizationId, loadEvidenceCountsFor } from '@/lib/evidence';
+import { loadPeriods } from '@/lib/period-close';
 
 export default async function DataPage({
   searchParams,
@@ -31,7 +32,7 @@ export default async function DataPage({
     ? await supabase.from('users').select('role, organization_id, active_organization_id').eq('id', user.id).single()
     : { data: null };
 
-  const [{ data: sites }, { data: emissions }, { data: ehsEntries }, { data: refrigerants }] = await Promise.all([
+  const [{ data: sites }, { data: emissions }, { data: ehsEntries }, { data: refrigerants }, periods] = await Promise.all([
     applyScope(supabase.from('sites').select('id, name, city, state, zip_code, country').eq('is_active', true).order('name'), scope.siteIds, 'id'),
     applyScope(inRange(supabase.from('emission_entries')
       .select('*, sites(name)')
@@ -49,6 +50,7 @@ export default async function DataPage({
     supabase.from('refrigerant_factors')
       .select('refrigerant_code, refrigerant_name, gwp_100_year, is_montreal_protocol')
       .order('refrigerant_code'),
+    loadPeriods(),
   ]);
 
   // Attachment counts for exactly the rows on screen. RLS scopes this to the
@@ -72,6 +74,8 @@ export default async function DataPage({
       organizationId={evidenceOrganizationId(userProfile)}
       userRole={userProfile?.role ?? 'viewer'}
       initialEvidenceCounts={evidenceCounts}
+      closedYears={periods.closed}
+      fyStart={periods.fyStart}
     />
   );
 }

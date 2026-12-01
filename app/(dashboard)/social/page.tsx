@@ -5,6 +5,7 @@ import { reportingYearRange } from '@/lib/utils';
 import { activeOrg } from '@/lib/active-org';
 import { fetchAll } from '@/lib/fetch-all';
 import { evidenceOrganizationId, loadEvidenceCounts } from '@/lib/evidence';
+import { loadPeriods } from '@/lib/period-close';
 import {
   SOCIAL_GOVERNANCE_METRICS, aggregateAll, inputsFromAggregates, deriveRates,
 } from '@/lib/social-metrics-core';
@@ -51,7 +52,7 @@ export default async function SocialPage({
     // latest 300 entries only. The on-screen list is capped below instead.
     fetchAll((from, to) => supabase
       .from('ehs_entries')
-      .select('id, site_id, entry_date, metric_type, source_type, quantity, unit, quantity_normalized, unit_normalized, notes, sites(name)')
+      .select('id, site_id, entry_date, metric_type, source_type, quantity, unit, quantity_normalized, unit_normalized, notes, data_quality, estimation_method, correction_reason, sites(name)')
       .in('metric_type', families)
       .gte('entry_date', startDate).lte('entry_date', endDate)
       .is('deleted_at', null)
@@ -89,7 +90,10 @@ export default async function SocialPage({
   // count is as much a reported figure as a fuel invoice.
   // The list shows the most recent entries; the figures above use all of them.
   const listed = visible.slice(0, 300);
-  const evidenceCounts = await loadEvidenceCounts('ehs_entry', listed.map((e) => e.id));
+  const [evidenceCounts, periods] = await Promise.all([
+    loadEvidenceCounts('ehs_entry', listed.map((e) => e.id)),
+    loadPeriods(),
+  ]);
 
   return (
     <SocialClient
@@ -106,6 +110,8 @@ export default async function SocialPage({
       organizationId={evidenceOrganizationId(userProfile)}
       evidenceCounts={evidenceCounts}
       scopeIsFiltered={inScopeSiteIds !== null}
+      closedYears={periods.closed}
+      fyStart={periods.fyStart}
     />
   );
 }

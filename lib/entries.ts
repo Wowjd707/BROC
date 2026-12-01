@@ -19,6 +19,10 @@ import { getCustomFactor } from './custom-factors';
 import { calculateScope3, type Scope3Method, type DataQuality as Scope3DataQuality } from './scope3';
 import { isEntryDataQuality, type EntryDataQuality } from './entry-data-quality';
 import { SCOPE1_SOURCE_TYPES } from './emission-factor-types';
+import {
+  changedFields, patchChangesNothing,
+  type CorrectableTable, type CorrectionPatch, type FieldChange,
+} from './entry-correction-core';
 
 /**
  * Server-side creation of emission and EHS entries.
@@ -150,12 +154,47 @@ function validateCommon(input: { siteId?: string; quantity?: number; unit?: stri
   return null;
 }
 
+type Db = Awaited<ReturnType<typeof createServerClient>>;
+type RowFields = Record<string, unknown>;
+
+/**
+ * A write refused because the reporting year is closed (migration 051) is the
+ * user's to resolve, not a server fault: say so with a 409 and the database's
+ * own words, which name the year and who can reopen it.
+ */
+function writeError(error: { message: string }): { ok: false; status: number; error: string } {
+  const closed = /reporting year is closed/.test(error.message);
+  return { ok: false, status: closed ? 409 : 500, error: error.message };
+}
+
 export async function createEmissionEntry(
   input: EmissionEntryInput,
 ): Promise<EntryResult<unknown>> {
   const auth = await resolveAuthContext();
   if (!auth.ok) return auth;
+  const supabase = await createServerClient();
+  const priced = await priceEmission(supabase, input);
+  if (!priced.ok) return priced;
 
+  const { data, error } = await supabase
+    .from('emission_entries')
+    .insert({ ...priced.data, organization_id: auth.data.organizationId, created_by: auth.data.userId } as never)
+    .select('*, sites(name)')
+    .single();
+  if (error) return writeError(error);
+  return { ok: true, data };
+}
+
+/**
+ * Validate the activity data, look up every factor and calculate CO₂e: the
+ * stored fields of an emission entry, from raw input. Shared by creating and
+ * correcting an entry, so a correction can never carry a number this path did
+ * not produce.
+ */
+async function priceEmission(
+  supabase: Db,
+  input: EmissionEntryInput,
+): Promise<EntryResult<RowFields>> {
   const invalid = validateCommon(input);
   if (invalid) return { ok: false, status: 400, error: invalid };
   if (input.dataQuality && !isEntryDataQuality(input.dataQuality)) {
@@ -191,8 +230,6 @@ export async function createEmissionEntry(
       return { ok: false, status: 400, error: `Fuel burned (${input.sourceType}) is combustion, not a fugitive emission. Choose stationary_combustion or mobile_combustion.` };
     }
   }
-
-  const supabase = await createServerClient();
 
   // The site drives the Scope 2 location factor; also confirms the site is in
   // the caller's org (RLS on the select).
@@ -307,10 +344,7 @@ export async function createEmissionEntry(
       emissionFactorSource,
     });
 
-    const { data, error } = await supabase
-      .from('emission_entries')
-      .insert({
-        organization_id: auth.data.organizationId,
+    return { ok: true, data: {
         site_id: input.siteId,
         entry_date: input.entryDate,
         scope: input.scope,
@@ -338,13 +372,7 @@ export async function createEmissionEntry(
         data_quality: input.dataQuality ?? 'calculated',
         estimation_method: input.estimationMethod?.trim() || null,
         notes: input.notes || null,
-        created_by: auth.data.userId,
-      })
-      .select('*, sites(name)')
-      .single();
-
-    if (error) return { ok: false, status: 500, error: error.message };
-    return { ok: true, data };
+    } };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Calculation failed.';
     return { ok: false, status: 400, error: message };
@@ -408,6 +436,32 @@ export async function createScope3Entry(
     };
   }
 
+  const priced = priceScope3({ ...input, factorValue, factorUnit, factorSource, factorDataYear }, factorId);
+  if (!priced.ok) return priced;
+  const { data, error } = await supabase
+    .from('scope3_entries')
+    .insert({ ...priced.data, organization_id: auth.data.organizationId, created_by: auth.data.userId } as never)
+    .select('*, suppliers(name), sites(name)')
+    .single();
+  if (error) return writeError(error);
+  return { ok: true, data };
+}
+
+/**
+ * The stored fields of a Scope 3 entry from its activity data and an already
+ * resolved factor. A correction passes the factor the entry was calculated
+ * with, so correcting a figure never silently swaps its factor for a newer
+ * library row.
+ */
+function priceScope3(
+  input: Scope3EntryInput & { factorValue: number; factorUnit: string; factorSource: string },
+  factorId: string | null,
+): EntryResult<RowFields> {
+  if (!input.entryDate) return { ok: false, status: 400, error: 'An entry date is required.' };
+  if (input.activityValue == null || !Number.isFinite(input.activityValue) || input.activityValue < 0) {
+    return { ok: false, status: 400, error: 'Activity value must be a non-negative number.' };
+  }
+  const { factorValue, factorUnit, factorSource, factorDataYear } = input;
   try {
     const result = calculateScope3({
       categoryNumber: input.categoryNumber,
@@ -421,10 +475,7 @@ export async function createScope3Entry(
       dataQuality: input.dataQuality,
     });
 
-    const { data, error } = await supabase
-      .from('scope3_entries')
-      .insert({
-        organization_id: auth.data.organizationId,
+    return { ok: true, data: {
         site_id: input.siteId || null,
         supplier_id: input.supplierId || null,
         category_number: result.categoryNumber,
@@ -441,13 +492,7 @@ export async function createScope3Entry(
         co2e_kg: result.co2eKg,
         data_quality: result.dataQuality,
         notes: input.notes || null,
-        created_by: auth.data.userId,
-      })
-      .select('*, suppliers(name), sites(name)')
-      .single();
-
-    if (error) return { ok: false, status: 500, error: error.message };
-    return { ok: true, data };
+    } };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Calculation failed.';
     return { ok: false, status: 400, error: message };
@@ -457,7 +502,20 @@ export async function createScope3Entry(
 export async function createEhsEntry(input: EhsEntryInput): Promise<EntryResult<unknown>> {
   const auth = await resolveAuthContext();
   if (!auth.ok) return auth;
+  const supabase = await createServerClient();
+  const priced = await priceEhs(supabase, input);
+  if (!priced.ok) return priced;
+  const { data, error } = await supabase
+    .from('ehs_entries')
+    .insert({ ...priced.data, organization_id: auth.data.organizationId, created_by: auth.data.userId } as never)
+    .select('*, sites(name)')
+    .single();
+  if (error) return writeError(error);
+  return { ok: true, data };
+}
 
+/** Validate and normalise an EHS entry: its stored fields, for create and correct alike. */
+async function priceEhs(supabase: Db, input: EhsEntryInput): Promise<EntryResult<RowFields>> {
   if (!(METRIC_FAMILIES as readonly string[]).includes(input.metricType)) {
     return {
       ok: false,
@@ -507,8 +565,6 @@ export async function createEhsEntry(input: EhsEntryInput): Promise<EntryResult<
     };
   }
 
-  const supabase = await createServerClient();
-
   let siteId: string | null = null;
   if (!isOrgLevel) {
     const { data: site } = await supabase
@@ -528,10 +584,7 @@ export async function createEhsEntry(input: EhsEntryInput): Promise<EntryResult<
       input.sourceType,
     );
 
-    const { data, error } = await supabase
-      .from('ehs_entries')
-      .insert({
-        organization_id: auth.data.organizationId,
+    return { ok: true, data: {
         site_id: siteId,
         entry_date: input.entryDate,
         metric_type: input.metricType,
@@ -543,15 +596,141 @@ export async function createEhsEntry(input: EhsEntryInput): Promise<EntryResult<
         data_quality: input.dataQuality ?? 'measured',
         estimation_method: input.estimationMethod?.trim() || null,
         notes: input.notes || null,
-        created_by: auth.data.userId,
-      })
-      .select('*, sites(name)')
-      .single();
-
-    if (error) return { ok: false, status: 500, error: error.message };
-    return { ok: true, data };
+    } };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Calculation failed.';
     return { ok: false, status: 400, error: message };
   }
+}
+
+// ─── Correcting an entry in place ────────────────────────────────────────────
+//
+// The entry keeps its id, so its evidence stays attached; everything derived
+// is recalculated by the same pricing as on creation; the correction records
+// who, when and why on the row, and audit_log keeps the row before and after.
+// A closed reporting year refuses the update in the database (migration 051).
+
+export interface CorrectionResult {
+  entry: unknown;
+  changes: FieldChange[];
+}
+
+async function loadForCorrection(
+  supabase: Db, table: CorrectableTable, id: string,
+): Promise<EntryResult<Record<string, unknown>>> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, status: 400, error: 'Unknown entry.' };
+  const { data } = await supabase.from(table).select('*').eq('id', id).is('deleted_at', null).maybeSingle();
+  if (!data) return { ok: false, status: 404, error: 'That entry does not exist, or has been deleted.' };
+  return { ok: true, data: data as Record<string, unknown> };
+}
+
+async function writeCorrection(
+  supabase: Db, table: CorrectableTable, id: string, before: Record<string, unknown>,
+  fields: RowFields, userId: string, reason: string, select: string,
+): Promise<EntryResult<CorrectionResult>> {
+  const changes = changedFields(table, before, { ...before, ...fields });
+  if (changes.length === 0) return { ok: false, status: 400, error: 'Nothing would change. Edit a value before saving the correction.' };
+  const { data, error } = await supabase
+    .from(table)
+    .update({ ...fields, corrected_at: new Date().toISOString(), corrected_by: userId, correction_reason: reason } as never)
+    .eq('id', id)
+    .is('deleted_at', null)
+    .select(select)
+    .maybeSingle();
+  if (error) return writeError(error);
+  if (!data) return { ok: false, status: 404, error: 'That entry does not exist, or has been deleted.' };
+  return { ok: true, data: { entry: data, changes } };
+}
+
+const keep = <T,>(given: T | undefined, current: T): T => (given === undefined ? current : given);
+const num = (v: unknown): number | undefined => (v == null ? undefined : Number(v));
+const str = (v: unknown): string | undefined => (v == null ? undefined : String(v));
+
+export async function correctEmissionEntry(id: string, p: CorrectionPatch): Promise<EntryResult<CorrectionResult>> {
+  const auth = await resolveAuthContext();
+  if (!auth.ok) return auth;
+  const supabase = await createServerClient();
+  const loaded = await loadForCorrection(supabase, 'emission_entries', id);
+  if (!loaded.ok) return loaded;
+  const row = loaded.data;
+  if (patchChangesNothing('emission_entries', row, p)) {
+    return { ok: false, status: 400, error: 'Nothing would change. Edit a value before saving the correction.' };
+  }
+  const input: EmissionEntryInput = {
+    siteId: keep(p.siteId ?? undefined, String(row.site_id)),
+    scope: row.scope as EmissionEntryInput['scope'],
+    sourceType: String(row.source_type),
+    scope1Category: str(row.scope1_category),
+    refrigerantCode: row.source_type === 'refrigerants' ? str(row.source_detail) : undefined,
+    quantity: keep(p.quantity, Number(row.quantity)),
+    unit: keep(p.unit, String(row.unit)),
+    entryDate: keep(p.entryDate, String(row.entry_date)),
+    accountingMethod: row.accounting_method as EmissionEntryInput['accountingMethod'],
+    instrumentType: str(row.instrument_type),
+    supplierFactor: p.supplierFactor === undefined ? num(row.supplier_emission_factor) : (p.supplierFactor ?? undefined),
+    dataQuality: keep(p.dataQuality, String(row.data_quality ?? 'calculated')) as EntryDataQuality,
+    estimationMethod: keep(p.estimationMethod, (row.estimation_method as string | null) ?? null) ?? undefined,
+    notes: keep(p.notes, (row.notes as string | null) ?? null) ?? undefined,
+  };
+  const priced = await priceEmission(supabase, input);
+  if (!priced.ok) return priced;
+  return writeCorrection(supabase, 'emission_entries', id, row, priced.data, auth.data.userId, p.reason, '*, sites(name)');
+}
+
+export async function correctEhsEntry(id: string, p: CorrectionPatch): Promise<EntryResult<CorrectionResult>> {
+  const auth = await resolveAuthContext();
+  if (!auth.ok) return auth;
+  const supabase = await createServerClient();
+  const loaded = await loadForCorrection(supabase, 'ehs_entries', id);
+  if (!loaded.ok) return loaded;
+  const row = loaded.data;
+  if (patchChangesNothing('ehs_entries', row, p)) {
+    return { ok: false, status: 400, error: 'Nothing would change. Edit a value before saving the correction.' };
+  }
+  const input: EhsEntryInput = {
+    siteId: keep(p.siteId ?? undefined, str(row.site_id)),
+    metricType: row.metric_type as EhsEntryInput['metricType'],
+    sourceType: String(row.source_type),
+    quantity: keep(p.quantity, Number(row.quantity)),
+    unit: keep(p.unit, String(row.unit)),
+    entryDate: keep(p.entryDate, String(row.entry_date)),
+    dataQuality: keep(p.dataQuality, String(row.data_quality ?? 'measured')) as EntryDataQuality,
+    estimationMethod: keep(p.estimationMethod, (row.estimation_method as string | null) ?? null) ?? undefined,
+    notes: keep(p.notes, (row.notes as string | null) ?? null) ?? undefined,
+  };
+  const priced = await priceEhs(supabase, input);
+  if (!priced.ok) return priced;
+  return writeCorrection(supabase, 'ehs_entries', id, row, priced.data, auth.data.userId, p.reason, '*, sites(name)');
+}
+
+export async function correctScope3Entry(id: string, p: CorrectionPatch): Promise<EntryResult<CorrectionResult>> {
+  const auth = await resolveAuthContext();
+  if (!auth.ok) return auth;
+  const supabase = await createServerClient();
+  const loaded = await loadForCorrection(supabase, 'scope3_entries', id);
+  if (!loaded.ok) return loaded;
+  const row = loaded.data;
+  if (patchChangesNothing('scope3_entries', row, p)) {
+    return { ok: false, status: 400, error: 'Nothing would change. Edit a value before saving the correction.' };
+  }
+  // The factor the entry was calculated with, as stored on it: a correction
+  // to the activity never swaps in a newer library factor.
+  const priced = priceScope3({
+    categoryNumber: Number(row.category_number),
+    method: row.calculation_method as Scope3Method,
+    activityValue: keep(p.quantity, Number(row.activity_value)),
+    activityUnit: String(row.activity_unit),
+    entryDate: keep(p.entryDate, String(row.entry_date)),
+    factorValue: Number(row.factor_value),
+    factorUnit: String(row.factor_unit),
+    factorSource: String(row.factor_source),
+    factorDataYear: num(row.factor_data_year),
+    siteId: str(row.site_id),
+    supplierId: str(row.supplier_id),
+    description: keep(p.description, (row.description as string | null) ?? null) ?? undefined,
+    dataQuality: keep(p.dataQuality, String(row.data_quality)) as Scope3DataQuality,
+    notes: keep(p.notes, (row.notes as string | null) ?? null) ?? undefined,
+  }, (row.factor_id as string | null) ?? null);
+  if (!priced.ok) return priced;
+  return writeCorrection(supabase, 'scope3_entries', id, row, priced.data, auth.data.userId, p.reason, '*, suppliers(name), sites(name)');
 }

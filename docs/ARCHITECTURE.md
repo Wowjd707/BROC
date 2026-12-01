@@ -116,9 +116,12 @@ Emission and EHS entries are created **on the server**. The browser collects
 raw activity data and POSTs it to `/api/entries/emission` or `/api/entries/ehs`;
 the route calls `lib/entries.ts`, which performs the emission-factor lookup and
 CO₂e calculation server-side and inserts the row under the caller's RLS session.
-A client therefore cannot submit an arbitrary factor or CO₂e figure — only raw
-activity data. The drawer still shows a client-side *preview* for UX, but the
-stored value always comes from the server calculation.
+The app therefore never sends a factor or CO₂e figure — only raw activity data.
+The drawer still shows a client-side *preview* for UX, but the stored value
+always comes from the server calculation. A correction (below) goes through the
+same path. One limit, stated in DECISIONS.md: RLS lets an editor's session update
+an entry row (soft delete needs it), so the database does not itself prove that a
+stored CO₂e came from this path; the audit log records any update that did not.
 
 ### Bulk import
 
@@ -202,6 +205,37 @@ Because it is a database trigger, it records changes regardless of code path —
 even a direct SQL edit by an authenticated role. The log is append-only from the
 application (read-only RLS policy, no update/delete), and exportable as CSV from
 the Reports page for assurance review.
+
+### Correcting an entry, and closing a reporting year
+
+**Corrections.** Every emission, Scope 3, water, waste, social and governance
+entry has a Correct action (`components/entries/CorrectEntryDialog.tsx`). It
+changes only the activity data — date, site, quantity, unit, the contractual
+factor, data quality and estimation basis, notes (and a Scope 3 entry's
+description) — and requires a reason. `PATCH /api/entries/{emission|ehs|scope3}/[id]`
+runs `lib/entries.ts`: the same `priceEmission` / `priceEhs` / `priceScope3` that
+creation uses, so CO₂e is recalculated (emissions re-resolve the factors for the
+date and site; Scope 3 keeps the factor stored on the entry). The row keeps its
+id, so its evidence stays attached, and records `corrected_at`, `corrected_by`
+and `correction_reason`; `audit_log` holds the row before and after. The dialog
+sends only the fields the user changed and shows the entry's history read from
+the audit log. What an entry *is* (scope, source, Scope 3 category) is not
+correctable: delete it and enter the right one.
+
+**Closing a year.** An admin closes a reporting year from Reports
+(`YearCloseCard`). `close_reporting_year()` (migration 051) takes an exclusive
+advisory lock on the organization-year, snapshots every entry and business metric
+value in it into `reporting_period_events.entries`, and records the close. From
+then on triggers on the four tables refuse any insert, update or delete dated in
+the year; each takes the shared side of the same lock, so a write racing the
+close either lands in the snapshot or is refused. `lib/period-close.ts` then
+computes the headline figures with `getInventoryForYear` (the reports' own path)
+and records them once with `record_close_figures()`; the year is already locked,
+so they match the snapshot. Reopening (`reopen_reporting_year()`) needs a
+written reason. `/reports/close/[year]` compares the last close with today:
+figures, entries added, removed or changed (`diffSnapshots` in
+`lib/period-close-core.ts`) and the year's history. The entry screens show a lock
+on entries in a closed year; the database refuses the change regardless.
 
 ### Data-quality review
 
