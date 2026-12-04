@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { createClient } from '@/lib/supabase/client';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -71,7 +70,6 @@ export function DataEntryClient({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const supabase = createClient();
   const { toast } = useToast();
   const canEdit = userRole === 'admin' || userRole === 'editor';
 
@@ -172,16 +170,18 @@ export function DataEntryClient({
   async function handleDelete() {
     if (!deletingEntry) return;
     setDeleting(true);
-    // .select() so an update RLS filtered out comes back as zero rows. Without
-    // it a refused delete still removed the row from the screen, and it
-    // reappeared on the next load — still counted in every total.
-    const { data, error } = await supabase.from(deletingEntry.table)
-      .update({ deleted_at: new Date().toISOString() })
-      .eq('id', deletingEntry.id)
-      .select('id');
-
-    if (error || !data?.length) {
-      toast(error?.message ?? 'That entry could not be deleted.', 'error');
+    // The server deletes it (only the server writes entry rows, migration 052).
+    // The row leaves the screen only once the server confirms: a refused
+    // delete must not vanish here and reappear on the next load.
+    let failure: string | null = null;
+    try {
+      const res = await fetch(`/api/entries/${deletingEntry.table === 'emission_entries' ? 'emission' : 'ehs'}/${deletingEntry.id}`, { method: 'DELETE' });
+      if (!res.ok) failure = (await res.json().catch(() => ({}))).error ?? 'That entry could not be deleted.';
+    } catch {
+      failure = 'Could not reach the server.';
+    }
+    if (failure) {
+      toast(failure, 'error');
       setDeleting(false);
       setDeletingEntry(null);
       return;

@@ -19,6 +19,11 @@ let em2025: string, em2026: string, ehs2025: string, s3_2025: string, mv2025: st
 async function id(sql: string, p: unknown[] = []): Promise<string> {
   return (await h.db.query<{ id: string }>(sql, p)).rows[0].id;
 }
+/** The server, which since migration 052 is the only writer of entries: the service role, no signed-in user. */
+async function asServer() {
+  await h.asServiceRole();
+  await h.db.query(`SELECT set_config('request.jwt.claim.sub', '', false)`);
+}
 async function errorOf(sql: string, p: unknown[] = []): Promise<string | null> {
   try { await h.db.query(sql, p); return null; } catch (e) { return (e as Error).message; }
 }
@@ -45,7 +50,7 @@ beforeAll(async () => {
   siteA = await id(`INSERT INTO sites (organization_id, name) VALUES ($1, 'Plant A') RETURNING id`, [orgA]);
   siteB = await id(`INSERT INTO sites (organization_id, name) VALUES ($1, 'Plant B') RETURNING id`, [orgB]);
 
-  await h.signIn(editorA);
+  await asServer();
   em2025 = await id(EMISSION, [orgA, siteA, '2025-06-30']);
   em2026 = await id(EMISSION, [orgA, siteA, '2026-01-15']);
   ehs2025 = await id(EHS, [orgA, siteA, '2025-03-01']);
@@ -91,7 +96,7 @@ describe('closing a year', () => {
 
 describe('the lock on a closed year', () => {
   it('refuses new, changed and deleted entries in it, for every entry table', async () => {
-    await h.signIn(editorA);
+    await asServer();
     expect(await errorOf(EMISSION, [orgA, siteA, '2025-11-01'])).toMatch(/2025 reporting year is closed/);
     expect(await errorOf(`UPDATE emission_entries SET quantity = 2 WHERE id = $1`, [em2025])).toMatch(/closed/);
     expect(await errorOf(`UPDATE emission_entries SET deleted_at = now() WHERE id = $1`, [em2025])).toMatch(/closed/);
@@ -104,22 +109,23 @@ describe('the lock on a closed year', () => {
   });
 
   it('refuses moving an entry into or out of the closed year', async () => {
-    await h.signIn(editorA);
+    await asServer();
     expect(await errorOf(`UPDATE emission_entries SET entry_date = '2026-02-01' WHERE id = $1`, [em2025])).toMatch(/closed/);
     expect(await errorOf(`UPDATE emission_entries SET entry_date = '2025-12-31' WHERE id = $1`, [em2026])).toMatch(/closed/);
   });
 
   it('leaves other years and other organizations alone', async () => {
-    await h.signIn(editorA);
+    await asServer();
     expect(await errorOf(`UPDATE emission_entries SET quantity = 5 WHERE id = $1`, [em2026])).toBeNull();
     expect(await errorOf(EMISSION, [orgA, siteA, '2026-03-01'])).toBeNull();
-    await h.signIn(adminB);
+    await asServer();
     expect(await errorOf(EMISSION, [orgB, siteB, '2025-06-30'])).toBeNull();
   });
 
   it('follows a reporting year that does not start in January', async () => {
     await h.signIn(adminB);
     await h.db.query(`SELECT close_reporting_year(2025, NULL)`);
+    await asServer();
     expect(await errorOf(EMISSION, [orgB, siteB, '2025-04-01'])).toMatch(/closed/);
     expect(await errorOf(EMISSION, [orgB, siteB, '2026-03-31'])).toMatch(/closed/);
     expect(await errorOf(EMISSION, [orgB, siteB, '2025-03-31'])).toBeNull();
@@ -145,7 +151,7 @@ describe('reopening', () => {
   it('unlocks the year and keeps both events', async () => {
     await h.signIn(adminA);
     await h.db.query(`SELECT reopen_reporting_year(2025, 'Restating Scope 2 after a utility rebill')`);
-    await h.signIn(editorA);
+    await asServer();
     expect(await errorOf(`UPDATE emission_entries SET quantity = 1200, corrected_at = now(), corrected_by = $2,
       correction_reason = 'Rebilled by the utility' WHERE id = $1`, [em2025, editorA])).toBeNull();
     const ev = await h.db.query<{ action: string; note: string }>(
@@ -157,7 +163,7 @@ describe('reopening', () => {
   });
 
   it('a correction must carry its reason', async () => {
-    await h.signIn(editorA);
+    await asServer();
     expect(await errorOf(`UPDATE emission_entries SET corrected_at = now(), correction_reason = '' WHERE id = $1`, [em2026])).toMatch(/correction_has_reason/);
   });
 });
@@ -211,7 +217,7 @@ describe('the record', () => {
     const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '051_corrections_and_year_close.sql'), 'utf8');
     await h.db.exec(sql);
     await h.db.exec(sql);
-    await h.signIn(editorA);
+    await asServer();
     expect(await errorOf(EMISSION, [orgA, siteA, '2025-11-01'])).toMatch(/closed/);
   });
 });

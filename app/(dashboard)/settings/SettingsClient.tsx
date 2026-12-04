@@ -98,6 +98,7 @@ export function SettingsClient({
   const [baseYear, setBaseYear]       = useState(String(organization?.base_year ?? ''));
   const [orgSaving, setOrgSaving]     = useState(false);
   const [orgSaved, setOrgSaved]       = useState(false);
+  const [orgError, setOrgError]       = useState<string | null>(null);
 
   // ── Sites state ──────────────────────────────────────────────────────────
   const [sites, setSites]             = useState<Site[]>(initialSites);
@@ -160,14 +161,22 @@ export function SettingsClient({
   // ─── Org save ─────────────────────────────────────────────────────────────
   async function saveOrg() {
     setOrgSaving(true);
-    await supabase.from('organizations').update({
+    setOrgError(null);
+    // .select() so a refused update shows, not a "Saved ✓": RLS refuses a
+    // non-admin with zero rows, and the database refuses moving the reporting
+    // year start while a year is closed (migration 051) with an error.
+    const { data, error } = await supabase.from('organizations').update({
       name: orgName,
       industry: industry || null,
       hq_country: hqCountry,
       reporting_year_start: Number(fyStart),
       base_year: baseYear ? Number(baseYear) : null,
-    }).eq('id', organization!.id);
+    }).eq('id', organization!.id).select('id');
     setOrgSaving(false);
+    if (error || !data?.length) {
+      setOrgError(error?.message ?? 'Your changes were not saved.');
+      return;
+    }
     setOrgSaved(true);
     setTimeout(() => setOrgSaved(false), 2500);
   }
@@ -427,6 +436,7 @@ export function SettingsClient({
                 {orgSaving ? 'Saving…' : 'Save changes'}
               </Button>
               {orgSaved && <span className="text-sm text-emerald-600 font-medium">Saved ✓</span>}
+              {orgError && <span className="text-sm text-red-600" role="alert">{orgError}</span>}
               {!isAdmin && (
                 <p className="text-xs text-gray-400">Only admins can edit organization settings.</p>
               )}

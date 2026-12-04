@@ -1,7 +1,7 @@
 -- ============================================================
 -- Install verification
 -- ============================================================
--- Run this in the Supabase SQL editor after applying every migration (001–051). It answers one
+-- Run this in the Supabase SQL editor after applying every migration (001–052). It answers one
 -- question: did the install actually produce a working database?
 --
 -- Reads only. Safe to run at any time, on any environment, as often as you like.
@@ -467,6 +467,27 @@ checks(sort_key, check_name, status, detail) AS (
           AND to_regprocedure('public.close_reporting_year(integer, text)') IS NOT NULL
       THEN 'PASS' ELSE 'FAIL' END,
     'Closing a reporting year and correcting an entry need these. Re-apply 051 if this fails.'
+
+  UNION ALL SELECT 46, 'Security — only the calculation writes an entry',
+    CASE WHEN (SELECT count(*) FROM pg_trigger
+                WHERE tgname IN ('trg_emission_entries_calculated_by_server', 'trg_ehs_entries_calculated_by_server',
+                                 'trg_scope3_entries_calculated_by_server')) = 3
+          AND (SELECT count(*) FROM information_schema.columns
+                WHERE table_schema = 'public' AND column_name = 'deleted_by'
+                  AND table_name IN ('emission_entries', 'ehs_entries', 'scope3_entries')) = 3
+      THEN 'PASS' ELSE 'FAIL' END,
+    'Without 052 a signed-in user can write a CO2e figure directly, and Delete on the data entry screen fails. Re-apply 052 if this fails.'
+
+  UNION ALL SELECT 47, 'Security — fixes from the December review',
+    CASE WHEN to_regprocedure('public.delete_business_metric_value(uuid)') IS NOT NULL
+          AND EXISTS (SELECT 1 FROM pg_policies
+                       WHERE schemaname = 'public' AND tablename = 'cbam_supplier_factors'
+                         AND policyname = 'cbam_supplier_factors_supplier_own_org')
+          AND EXISTS (SELECT 1 FROM information_schema.columns
+                       WHERE table_schema = 'public' AND table_name = 'import_batches'
+                         AND column_name = 'commit_started_at')
+      THEN 'PASS' ELSE 'FAIL' END,
+    'Without 053 a CBAM supplier factor can be moved to another organization, a business metric figure cannot be deleted, and a double-clicked import commit enters every row twice. Re-apply 053 if this fails.'
 )
 
 SELECT

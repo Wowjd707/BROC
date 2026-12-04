@@ -79,12 +79,15 @@ export async function POST(request: NextRequest) {
   const now = new Date().toISOString();
 
   if (body.action === 'reject') {
-    await service.from('regulatory_change_proposals').update({
+    const { error: rejectError } = await service.from('regulatory_change_proposals').update({
       status: 'rejected',
       reviewed_by: user.id,
       reviewed_at: now,
       review_note: body.note ?? null,
-    }).eq('id', proposal.id);
+    }).eq('id', proposal.id).eq('status', 'pending');
+    if (rejectError) {
+      return NextResponse.json({ error: `Could not record the rejection: ${rejectError.message}` }, { status: 500 });
+    }
 
     return NextResponse.json({ status: 'rejected' });
   }
@@ -132,13 +135,21 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  await service.from('regulatory_change_proposals').update({
+  // The item is already changed; if the proposal is not marked, it stays in
+  // the queue and a second approval would apply it again. Say so.
+  const { error: markError } = await service.from('regulatory_change_proposals').update({
     status: 'approved',
     reviewed_by: user.id,
     reviewed_at: now,
     review_note: body.note ?? null,
     proposed_patch: { ...patch },
   }).eq('id', proposal.id);
+  if (markError) {
+    return NextResponse.json(
+      { error: `The change was applied, but the proposal could not be marked approved (${markError.message}). Do not approve it again.` },
+      { status: 500 },
+    );
+  }
 
   // Older pending proposals for the same source are now answered by this
   // decision. Left pending they would ask the reviewer to rule twice on a

@@ -24,6 +24,13 @@
  * `resolveAuthContext()` resolves the active org. They pin the contract the
  * application must meet, not the application's compliance with it — see
  * lib/org-context-core.test.ts for that half.
+ *
+ * Since migration 052 a signed-in session writes no entry rows at all: the
+ * server (lib/entries.ts) writes them with the service role, into the
+ * organization resolveAuthContext() returns, which is the active one. So the
+ * "accepted" cases below became refusals, and the guarantee that practice
+ * data stays in the sandbox now rests on that server path. The refusals of the
+ * home organization id from inside the sandbox stay, as a second layer.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { bootDatabase, isRlsRefusal, type Harness } from './rls-harness';
@@ -115,10 +122,9 @@ describe('auth_org_id() follows the active organization', () => {
 describe('entry creation in practice mode', () => {
   beforeAll(async () => { await h.db.query(`SELECT set_active_organization($1)`, [sandboxOrg]); });
 
-  // The regression itself. resolveAuthContext() must resolve the ACTIVE org,
-  // so these inserts carry the sandbox id and the policy accepts them.
-  it.each(TABLES)('accepts %s written with the active organization id', async (table) => {
-    expect(await attempt(sandboxOrg, sandboxSite, table)).toBe('accepted');
+  // Before 052 the policy accepted these; now only the server writes entries.
+  it.each(TABLES)('refuses %s written directly by the session, even with the active organization id', async (table) => {
+    expect(await attempt(sandboxOrg, sandboxSite, table)).toBe('refused');
   });
 
   // The other half, and the one that actually failed: supplying the home org
@@ -132,8 +138,8 @@ describe('entry creation in practice mode', () => {
 describe('entry creation in the live workspace', () => {
   beforeAll(async () => { await h.db.query(`SELECT set_active_organization(null)`); });
 
-  it.each(TABLES)('still accepts %s written with the home organization id', async (table) => {
-    expect(await attempt(homeOrg, homeSite, table)).toBe('accepted');
+  it.each(TABLES)('refuses %s written directly by the session (the server writes entries, 052)', async (table) => {
+    expect(await attempt(homeOrg, homeSite, table)).toBe('refused');
   });
 });
 

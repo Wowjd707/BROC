@@ -40,6 +40,12 @@ const nextConfig: NextConfig = {
           // to a third-party site in a Referer header.
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          // HTTPS only, for two years. Vercel sends this itself; a self-hosted
+          // deployment (deploy/Dockerfile) did not. Browsers ignore it over
+          // plain http, so local development is unaffected. No
+          // includeSubDomains: other services on the same domain are not ours
+          // to commit.
+          { key: 'Strict-Transport-Security', value: 'max-age=63072000' },
         ],
       },
     ];

@@ -9,14 +9,14 @@ hole.
 
 ## Migration status
 
-Migrations **001–051** are in `supabase/migrations/` (there is no 034). Apply in
+Migrations **001–053** are in `supabase/migrations/` (there is no 034). Apply in
 order. `docs/INSTALL.md` is the step-by-step; `supabase/verify_install.sql`
 proves the result.
 
 | Range | Re-runnable? |
 | --- | --- |
 | 001–007 | **No** — apply once on a fresh database. 006 renames and drops columns. |
-| 008–051 | **Yes**, except 024 once 033 is applied (033 re-categorised the tracker; see INSTALL.md). Verified on PostgreSQL 17.5: 001–037 apply clean and 008–037 re-apply with only that exception failing. Verified on PostgreSQL 16.15: 001–040 apply clean, 038–040 re-apply, and all 33 checks in `verify_install.sql` pass. 041 is verified in PGlite only (applies, re-applies, trigger behaviour); check 34 covers it. Check 35 (added after a live database was found without 036) covers 036. 042–051 are verified in PGlite only (RLS, append-only behaviour, re-apply, for 045 the freeze on filed statements, for 046 the lock on a declared year, for 047 the lock on a reported country-year, for 048 the rule that an answer needs evidence, for 049 that a re-run never overwrites a reviewed tracker entry, for 050 that an editor cannot reopen a submitted return, and for 051 the year lock, its edges and its history); checks 36–45 cover them. `tests/verify-install.test.ts` now runs every check against a clean install. |
+| 008–053 | **Yes**, except 024 once 033 is applied (033 re-categorised the tracker; see INSTALL.md). Verified on PostgreSQL 17.5: 001–037 apply clean and 008–037 re-apply with only that exception failing. Verified on PostgreSQL 16.15: 001–040 apply clean, 038–040 re-apply, and all 33 checks in `verify_install.sql` pass. 041 is verified in PGlite only (applies, re-applies, trigger behaviour); check 34 covers it. Check 35 (added after a live database was found without 036) covers 036. 042–053 are verified in PGlite only (RLS, append-only behaviour, re-apply, for 045 the freeze on filed statements, for 046 the lock on a declared year, for 047 the lock on a reported country-year, for 048 the rule that an answer needs evidence, for 049 that a re-run never overwrites a reviewed tracker entry, for 050 that an editor cannot reopen a submitted return, for 051 the year lock, its edges and its history, for 052 that a signed-in session cannot write an entry, and for 053 the cross-organization refusals, the metric delete and the import commit claim); checks 36–47 cover them. `tests/verify-install.test.ts` now runs every check against a clean install. |
 
 018 is the one migration that can legitimately refuse to apply: it adds a
 uniqueness guarantee, so a database already holding ambiguous duplicate factor
@@ -49,6 +49,7 @@ half-applied script must be able to finish on a second run.
 | Org structure | Business-unit hierarchy (cycle-guarded), many-to-many site groups, URL-driven scope filtering across all modules |
 | Auditability | Trigger-based append-only audit log (including sites and the organization's consolidation approach since 037), CSV export, basis-of-preparation appendix on reports, evidence attachments on every figure-bearing record — entries, factors, disclosures, suppliers, sites, goals, projects, business metric values and materiality assessments (private storage, signed reads) |
 | Corrections | Every emission, Scope 3, water, waste, social and governance entry can be corrected in place with a reason: recalculated through the creation path, evidence kept, history shown from the audit log (051) |
+| Server-only entry writes | Signed-in sessions cannot insert or update emission, EHS or Scope 3 entries; create, correct and delete go through `lib/entries.ts`, which recalculates and records who (052) |
 | Year close | An admin closes a reporting year: the database locks its entries and business metrics, and the entries and headline figures at close are kept; reopening needs a reason; `/reports/close/[year]` lists what changed since (051) |
 | Data review | `/data/review` — silent sites, reporting gaps against each stream's own cadence, MoM/YoY variance, robust outliers, cross-site intensity comparison, duplicates. Grouped by business unit, CSV export. No schema of its own |
 | Imports | Activity data CSV, Scope 3 factor library CSV, custom emission factor CSV, disclosure requirement CSV |
@@ -93,6 +94,13 @@ half-applied script must be able to finish on a second run.
 - **Pre-039 Scope 2 rows.** Entries saved before migration 039 carry
   `scope2_market_basis = 'legacy'`; some market-based ones used an unsourced
   0.455 kg/kWh default. Re-save them (docs/FACTORS.md has the query).
+- **Cross-organization references are not all checked by policy.** Some tables
+  hold a foreign key to another tenant table (a project's site, say) that RLS
+  does not compare against the row's own organization. Writing one needs the
+  other organization's row id, which RLS never shows, and the target stays
+  invisible either way, so this is low risk; 053 closed it where it mattered
+  (CBAM supplier factors). Add the check if you build a write path that takes
+  ids from outside the app.
 - **Report output** is self-contained HTML (prints to PDF). ESRS XBRL tagging,
   required for an actual CSRD filing, is not built.
 - **Regulatory frameworks, crosswalk and glossary start empty.** Migration 033
@@ -120,12 +128,6 @@ half-applied script must be able to finish on a second run.
   evidence attachments stay editable. A change to the first two can move a
   closed year's figures without any entry changing; the comparison on `/reports/close/[year]`
   shows the figure move and says why that can happen.
-- **The database does not prove a CO₂e came from the calculation path.** The
-  app only ever sends activity data and recalculates on every correction, but
-  RLS lets an editor's session update an entry row (soft delete needs it), so a
-  determined editor could write a figure directly through the API. The audit
-  log records it with their name. Closing the gap needs soft delete moved behind
-  a function and UPDATE revoked from the app's roles.
 - **A correction re-prices with today's factor tables.** For Scope 1 and 2 it
   resolves the factors in force for the entry's date and site as the tables
   stand now; if a reference factor was revised since the entry was made, the
@@ -342,6 +344,13 @@ changed, change it knowingly and update this list.
   or Scope 3 category is deleted and entered again, which leaves the clearer
   trail. Every correction states its reason (CHECK-enforced) and is recalculated
   through the same server path as creation.
+- **People control the factors; only the calculation writes CO₂e.** Custom
+  factors, the Scope 3 factor library and an entry's contractual factor are
+  theirs to set. The arithmetic and its result are not: a trigger refuses any
+  insert or update of an entry from a signed-in session (052), and
+  `lib/entries.ts` writes entries with the service role after checking role,
+  organization and every reference itself. SECURITY.md records why this is a
+  deliberate use of the service role.
 - **Closing a year is enforced by the database, not the screens.** The lock is a
   trigger on every entry table and business metric values, the history is
   append-only and written only by admin-checked functions, and the reporting

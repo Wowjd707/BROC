@@ -20,6 +20,7 @@ import {
   GOAL_METRIC_LABELS, GOAL_METRIC_FAMILY, asGoalMetric, goalBaseline,
 } from '@/lib/goal-metrics';
 import { useUnits } from '@/components/layout/UnitPreferences';
+import { useToast } from '@/components/ui/toast';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -85,6 +86,7 @@ export function GoalDetailClient({
   const supabase = createClient();
   const { units } = useUnits();
   const [updating, setUpdating] = useState(false);
+  const { toast } = useToast();
   const [docCount, setDocCount] = useState(evidenceCount);
   const canEdit = userRole === 'admin' || userRole === 'editor';
 
@@ -177,8 +179,13 @@ export function GoalDetailClient({
 
   async function handleStatusChange(newStatus: string) {
     setUpdating(true);
-    await supabase.from('goals').update({ status: newStatus }).eq('id', goal.id);
+    const { data, error } = await supabase.from('goals').update({ status: newStatus }).eq('id', goal.id).select('id');
     setUpdating(false);
+    // A refused update (a viewer, say) returns no error and no rows.
+    if (error || !data?.length) {
+      toast(error?.message ?? 'The goal was not updated. You may not have permission to change it.', 'error');
+      return;
+    }
     router.refresh();
   }
 

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { correctScope3Entry } from '@/lib/entries';
+import { correctScope3Entry, deleteEntry } from '@/lib/entries';
 import { parsePatch } from '@/lib/entry-correction-core';
 
 /**
@@ -18,6 +18,14 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const parsed = parsePatch(body);
   if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const result = await correctScope3Entry(id, parsed.patch);
+  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  return NextResponse.json(result.data);
+}
+
+/** Delete the entry (soft delete, by the server; see lib/entries.ts deleteEntry). */
+export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const result = await deleteEntry('scope3_entries', id);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json(result.data);
 }

@@ -11,7 +11,8 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
-import { Plus, Ruler, Building2, Gauge, Sparkles, Upload } from 'lucide-react';
+import { Plus, Ruler, Building2, Gauge, Sparkles, Upload, Trash2 } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   aggregateMetricValues,
   type BusinessMetricDefinition, type BusinessMetricValue, type MetricAggregation,
@@ -65,6 +66,19 @@ export function MetricsClient({
   const [entryFor, setEntryFor] = useState<BusinessMetricDefinition | null>(null);
   const [defineOpen, setDefineOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [deletingValue, setDeletingValue] = useState<string | null>(null);
+
+  // A wrong figure — an intensity denominator — used to be permanent: the
+  // UPDATE policy refused its own soft delete and there was no other way. The
+  // database function checks organization and role, and the year lock (051).
+  async function deleteValue() {
+    if (!deletingValue) return;
+    const { error } = await supabase.rpc('delete_business_metric_value', { p_id: deletingValue });
+    setDeletingValue(null);
+    if (error) { toast(error.message, 'error'); return; }
+    toast('Figure deleted.', 'success');
+    router.refresh();
+  }
 
   // An organization's own definition shadows a starter of the same key.
   const visible = useMemo(() => {
@@ -171,7 +185,7 @@ export function MetricsClient({
                   <tr className="border-b border-gray-200 text-left">
                     <Th>Metric</Th><Th>Where</Th><Th>As of</Th>
                     <Th className="text-right">Value</Th><Th>Notes</Th>
-                    <Th className="w-12"><span className="sr-only">Evidence</span></Th>
+                    <Th className="w-20"><span className="sr-only">Evidence and actions</span></Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -194,6 +208,7 @@ export function MetricsClient({
                         </Td>
                         <Td className="text-gray-500">{v.notes ?? ''}</Td>
                         <Td>
+                          <div className="flex items-center justify-end">
                           <EvidenceCell
                             recordType="business_metric_value"
                             recordId={v.id}
@@ -202,6 +217,13 @@ export function MetricsClient({
                             canEdit={canEdit}
                             initialCount={evidenceCounts[evidenceCountKey('business_metric_value', v.id)] ?? 0}
                           />
+                          {canEdit && (
+                            <button onClick={() => setDeletingValue(v.id)} title="Delete figure" aria-label="Delete figure"
+                              className="ml-1 p-1.5 rounded text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors">
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                          </div>
                         </Td>
                       </tr>
                     );
@@ -234,6 +256,15 @@ export function MetricsClient({
           toast={toast}
         />
       )}
+
+      <ConfirmDialog
+        open={!!deletingValue}
+        title="Delete this figure?"
+        description="It stops counting in the metric's total and in every intensity figure built on it. The audit log keeps it. To correct a figure, delete it and add the right one."
+        confirmLabel="Delete"
+        onConfirm={deleteValue}
+        onCancel={() => setDeletingValue(null)}
+      />
 
       <MetricValueImportDialog
         open={importOpen}

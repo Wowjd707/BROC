@@ -1,5 +1,6 @@
 import 'server-only';
 import ExcelJS from 'exceljs';
+import { zipBombReason } from './zip-guard';
 
 /**
  * Read a filled-in template back into the rows the staging pipeline expects.
@@ -29,6 +30,10 @@ export interface ParsedWorkbook {
 }
 
 export async function parseWorkbook(buffer: Buffer): Promise<ParsedWorkbook> {
+  // Before ExcelJS inflates anything: the upload cap limits compressed bytes,
+  // not what they expand to (lib/zip-guard.ts).
+  const tooBig = zipBombReason(buffer);
+  if (tooBig) throw new Error(tooBig);
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buffer as unknown as ArrayBuffer);
 

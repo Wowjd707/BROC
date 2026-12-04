@@ -1,13 +1,12 @@
 'use client';
 
-import { useState, useTransition, useMemo, useCallback } from 'react';
-import { releaseEvidence } from '@/components/evidence/release-evidence';
+import { useState, useTransition, useCallback } from 'react';
 import type { TablesInsert } from '@/lib/supabase/types';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { formatDate } from '@/lib/utils';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import { Badge } from '@/components/ui/badge';
@@ -58,6 +57,7 @@ interface Supplier {
   tier: number | null;
   notes: string | null;
   created_at: string;
+  is_active?: boolean;
 }
 
 interface Survey {
@@ -253,18 +253,21 @@ export function SuppliersClient({
     });
   }
 
-  async function handleDeleteSupplier() {
-    if (!deleteSupplierID) return;
-    const target = deleteSupplierID;
-    const { data, error } = await supabase.from('suppliers').delete().eq('id', target).select('id');
+  // Suppliers are deactivated, never deleted. Deleting one would cascade to
+  // its survey invitations and every answer it gave, and unlink it from Scope 3,
+  // CBAM, EUDR, PPWR and PFAS records; there is deliberately no DELETE policy on
+  // suppliers. An inactive supplier drops out of every picker (they all filter
+  // on is_active) and keeps its history. Before this, the screen offered
+  // Delete, which the database refused every time.
+  async function setSupplierActive(id: string, active: boolean) {
+    const { data, error } = await supabase.from('suppliers').update({ is_active: active }).eq('id', id).select('id');
     setDeleteSupplierID(null);
     if (error || !data?.length) {
-      toast(error?.message ?? 'That supplier could not be deleted.', 'error');
+      toast(error?.message ?? 'That supplier could not be updated.', 'error');
       return;
     }
-    setSuppliers(ss => ss.filter(s => s.id !== target));
-    const evidenceError = await releaseEvidence('supplier', target);
-    if (evidenceError) toast(evidenceError, 'error');
+    setSuppliers(ss => ss.map(s => (s.id === id ? { ...s, is_active: active } : s)));
+    toast(active ? 'Supplier reactivated.' : 'Supplier deactivated. Its history is kept.', 'success');
   }
 
   // ── Survey CRUD ───────────────────────────────────────────────────────────
@@ -649,7 +652,10 @@ export function SuppliersClient({
                     {suppliers.map((s, i) => (
                       <tr key={s.id} className={`border-b border-gray-50 hover:bg-gray-50 transition-colors ${i === suppliers.length - 1 ? 'border-b-0' : ''}`}>
                         <td className="px-5 py-3">
-                          <p className="font-medium text-gray-900">{s.name}</p>
+                          <p className={`font-medium ${s.is_active === false ? 'text-gray-400' : 'text-gray-900'}`}>
+                            {s.name}
+                            {s.is_active === false && <Badge variant="secondary" className="ml-2 text-[10px]">Inactive</Badge>}
+                          </p>
                           {s.industry && <p className="text-xs text-gray-400">{s.industry}</p>}
                         </td>
                         <td className="px-4 py-3">
@@ -680,11 +686,17 @@ export function SuppliersClient({
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                                 </svg>
                               </button>
-                              <button onClick={() => setDeleteSupplierID(s.id)} className="text-gray-400 hover:text-red-500" title="Delete">
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
-                              </button>
+                              {s.is_active === false ? (
+                                <button onClick={() => setSupplierActive(s.id, true)} className="text-xs text-emerald-700 hover:underline" title="Reactivate">
+                                  Reactivate
+                                </button>
+                              ) : (
+                                <button onClick={() => setDeleteSupplierID(s.id)} className="text-gray-400 hover:text-red-500" title="Deactivate" aria-label="Deactivate supplier">
+                                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                                  </svg>
+                                </button>
+                              )}
                             </div>
                           </td>
                         )}
@@ -1279,9 +1291,10 @@ export function SuppliersClient({
       {/* Delete confirm */}
       <ConfirmDialog
         open={!!deleteSupplierID}
-        title="Delete supplier?"
-        description="This will permanently remove the supplier. Any linked invitations will remain."
-        onConfirm={handleDeleteSupplier}
+        title="Deactivate supplier?"
+        description="It will no longer be offered when entering data or sending surveys. Its survey answers, documents and every record linked to it are kept, and you can reactivate it at any time."
+        confirmLabel="Deactivate"
+        onConfirm={() => deleteSupplierID && setSupplierActive(deleteSupplierID, false)}
         onCancel={() => setDeleteSupplierID(null)}
       />
 

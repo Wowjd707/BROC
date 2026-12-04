@@ -320,7 +320,8 @@ export function SiteGroupsPanel({ canEdit, sites, siteGroups, groupMembers }: Pr
 
       // Replace membership wholesale — simpler and more predictable than
       // diffing, and the sets are small.
-      await supabase.from('site_group_members').delete().eq('group_id', groupId);
+      const { error: clearErr } = await supabase.from('site_group_members').delete().eq('group_id', groupId);
+      if (clearErr) { setError(clearErr.message); return; }
       const rows = Array.from(selectedSites).map(site_id => ({ group_id: groupId, site_id }));
       if (rows.length > 0) {
         const { error: memberErr } = await supabase.from('site_group_members').insert(rows);

@@ -112,16 +112,18 @@ These are covered by Vitest (`lib/*.test.ts`); run `npm test`.
 
 ### Where calculation happens (single authoritative path)
 
-Emission and EHS entries are created **on the server**. The browser collects
-raw activity data and POSTs it to `/api/entries/emission` or `/api/entries/ehs`;
-the route calls `lib/entries.ts`, which performs the emission-factor lookup and
-CO₂e calculation server-side and inserts the row under the caller's RLS session.
+Emission, EHS and Scope 3 entries are created **on the server**. The browser
+collects raw activity data and POSTs it to `/api/entries/emission`, `/ehs` or
+`/scope3`; the route calls `lib/entries.ts`, which performs the emission-factor
+lookup and CO₂e calculation server-side and writes the row.
 The app therefore never sends a factor or CO₂e figure — only raw activity data.
 The drawer still shows a client-side *preview* for UX, but the stored value
-always comes from the server calculation. A correction (below) goes through the
-same path. One limit, stated in DECISIONS.md: RLS lets an editor's session update
-an entry row (soft delete needs it), so the database does not itself prove that a
-stored CO₂e came from this path; the audit log records any update that did not.
+always comes from the server calculation. A correction and a deletion (below)
+go through the same path. The database holds the line too (migration 052): a
+signed-in user's session cannot insert or update an entry row at all, so
+`lib/entries.ts` writes with the service role after checking the user's role,
+organization and every reference with their own session. SECURITY.md explains
+why that is the one deliberate use of the service role here.
 
 ### Bulk import
 

@@ -23,7 +23,7 @@ describe('resolveAiConfig — Anthropic', () => {
     const result = resolveAiConfig({ AI_PROVIDER: 'anthropic', AI_API_KEY: 'sk-test' });
     expect(result.configured).toBe(true);
     if (result.configured) {
-      expect(result.config.model).toBe('claude-opus-5');
+      expect(result.config.model).toBe('claude-opus-5-5');
       expect(result.config.baseUrl).toBe('https://api.anthropic.com');
     }
   });
@@ -110,7 +110,7 @@ describe('describeAiConfig', () => {
     );
     expect(JSON.stringify(status)).not.toContain('sk-secret-value');
     expect(status.enabled).toBe(true);
-    expect(status.model).toBe('claude-opus-5');
+    expect(status.model).toBe('claude-opus-5-5');
   });
 
   it('reports a broken configuration but stays silent about an absent one', () => {

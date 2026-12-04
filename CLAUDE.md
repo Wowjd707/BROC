@@ -58,6 +58,7 @@ an afterthought.
 ## Supabase & data rules
 
 - Server-side data access uses `createServerClient()` from `lib/supabase/server.ts` (marked `server-only`). Browser uses `lib/supabase/client.ts`. Admin/Edge work uses `createServiceClient()` — **never** expose the service-role key to the client.
+- Emission, EHS and Scope 3 entries are written **only** by `lib/entries.ts` (create, correct, delete). A trigger refuses entry writes from signed-in sessions (migration 052), so that module writes with the service role after checking role, organization and every reference itself — see SECURITY.md before adding another writer.
 - **Every schema change is a new numbered migration** in `supabase/migrations/` (`00N_description.sql`). Never edit an applied migration. After schema changes, regenerate `lib/supabase/types.ts` and keep it in sync.
 - **RLS is mandatory** on every tenant table. This is multi-tenant (`organization_id` scoping) — see `002_rls_policies.sql`. New tables ship with policies in the same PR.
 - Postgres is `snake_case`; TypeScript is `camelCase`. UUID PKs (`gen_random_uuid()`), `TIMESTAMPTZ` timestamps, `is_active` soft-delete flags — match existing table style.

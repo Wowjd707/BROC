@@ -7,7 +7,7 @@ import { Upload } from 'lucide-react';
 import { ProjectImportDialog } from './ProjectImportDialog';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { fmtCO2e, fmt, formatDate, reportingYearRange } from '@/lib/utils';
+import { fmtCO2e, fmt, reportingYearRange } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -159,6 +159,9 @@ export function ProjectsClient({
   const [isPending, startTransition] = useTransition();
   const [showImport, setShowImport] = useState(false);
   const canEdit = userRole === 'admin' || userRole === 'editor';
+  // Deleting a project is an admin's (projects_delete_admin, migration 002):
+  // an editor offered the button only ever got a refusal.
+  const canDelete = userRole === 'admin';
 
   const setField = (key: string, value: string) =>
     setForm(f => ({ ...f, [key]: value }));
@@ -512,7 +515,7 @@ export function ProjectsClient({
                     siteMap={siteMap}
                     canEdit={canEdit}
                     onEdit={() => openEdit(p)}
-                    onDelete={() => setDeleteId(p.id)}
+                    onDelete={canDelete ? () => setDeleteId(p.id) : undefined}
                     onStatusChange={handleStatusChange}
                     evidence={
                       <EvidenceCell
@@ -613,7 +616,7 @@ export function ProjectsClient({
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                             </svg>
                           </button>
-                          <button
+                          {canDelete && <button
                             onClick={() => setDeleteId(p.id)}
                             className="text-gray-400 hover:text-red-500"
                             title="Delete"
@@ -621,7 +624,7 @@ export function ProjectsClient({
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                             </svg>
-                          </button>
+                          </button>}
                         </div>
                       </td>
                     )}
@@ -877,7 +880,8 @@ function KanbanCard({
   siteMap: Map<string, string>;
   canEdit: boolean;
   onEdit: () => void;
-  onDelete: () => void;
+  /** Absent for anyone but an admin, who alone may delete a project. */
+  onDelete?: () => void;
   onStatusChange: (id: string, status: Status) => void;
   /** The paperclip — shown to every role, since reading evidence is not editing. */
   evidence: React.ReactNode;
@@ -901,11 +905,11 @@ function KanbanCard({
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
               </svg>
             </button>
-            <button onClick={onDelete} className="text-gray-400 hover:text-red-500 p-0.5" title="Delete">
+            {onDelete && <button onClick={onDelete} className="text-gray-400 hover:text-red-500 p-0.5" title="Delete">
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
               </svg>
-            </button>
+            </button>}
           </div>
         )}
         </div>

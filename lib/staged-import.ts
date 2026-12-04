@@ -296,6 +296,9 @@ export async function applyRowEdit(
  * explained. A single failing row rolling back nine hundred good ones is the
  * behaviour that makes people stop using an importer.
  */
+/** How long a commit's claim on a batch holds before another commit may finish it. */
+const COMMIT_CLAIM_MINUTES = 10;
+
 export async function commitBatch(batchId: string): Promise<Result<{
   committed: number;
   skipped: number;
@@ -314,6 +317,25 @@ export async function commitBatch(batchId: string): Promise<Result<{
   if (!batch) return { ok: false, status: 404, error: 'No such batch.' };
   if (batch.status !== 'draft') {
     return { ok: false, status: 409, error: `This batch is already ${batch.status}.` };
+  }
+
+  // Claim the batch before writing anything. Reading 'draft' is not enough:
+  // two commits at once (a double click, a retry) both read it and both wrote
+  // every row, entering each one twice. Only one conditional update can win;
+  // a claim older than COMMIT_CLAIM_MINUTES is a commit that died part-way,
+  // and may be taken over to finish it.
+  const now = new Date();
+  const stale = new Date(now.getTime() - COMMIT_CLAIM_MINUTES * 60_000).toISOString();
+  const { data: claimed, error: claimError } = await supabase
+    .from('import_batches')
+    .update({ commit_started_at: now.toISOString() })
+    .eq('id', batchId)
+    .eq('status', 'draft')
+    .or(`commit_started_at.is.null,commit_started_at.lt."${stale}"`)
+    .select('id');
+  if (claimError) return { ok: false, status: 500, error: claimError.message };
+  if (!claimed?.length) {
+    return { ok: false, status: 409, error: 'This batch is already being committed. Wait for it to finish, then reload.' };
   }
 
   const { data: rows } = await supabase
@@ -338,12 +360,17 @@ export async function commitBatch(batchId: string): Promise<Result<{
 
     if (result.ok) {
       committed++;
-      await supabase.from('import_batch_rows').update({
+      const { error: markError } = await supabase.from('import_batch_rows').update({
         status: 'committed',
         created_entry_id: result.id,
         created_entry_table: family === 'emissions' ? 'emission_entries' : 'ehs_entries',
         updated_at: new Date().toISOString(),
       }).eq('id', row.id);
+      // The entry exists; if its row is not marked, a resumed commit would
+      // write it again. Say so rather than carry on as if all is well.
+      if (markError) {
+        failures.push({ line: row.line_number, message: `Entered, but not marked as committed (${markError.message}). Check this line before committing again.` });
+      }
     } else {
       failures.push({ line: row.line_number, message: result.error });
       await supabase.from('import_batch_rows').update({
@@ -352,11 +379,14 @@ export async function commitBatch(batchId: string): Promise<Result<{
     }
   }
 
-  await supabase.from('import_batches').update({
+  const { error: closeError } = await supabase.from('import_batches').update({
     status: 'committed',
     committed_count: committed,
     committed_at: new Date().toISOString(),
   }).eq('id', batchId);
+  if (closeError) {
+    failures.push({ line: 0, message: `The entries were written, but the batch could not be marked committed (${closeError.message}). Do not commit it again.` });
+  }
 
   return { ok: true, data: { committed, skipped, failures } };
 }

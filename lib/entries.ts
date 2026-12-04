@@ -1,5 +1,5 @@
 import 'server-only';
-import { createServerClient } from './supabase/server';
+import { createServerClient, createServiceClient } from './supabase/server';
 import { resolveOrgContext } from './org-context';
 import {
   getScope1Factor,
@@ -158,6 +158,29 @@ type Db = Awaited<ReturnType<typeof createServerClient>>;
 type RowFields = Record<string, unknown>;
 
 /**
+ * The client that writes entries. Since migration 052 a signed-in user's
+ * session cannot insert an entry or change one other than to delete it: only
+ * this calculation path writes CO₂e. It writes with the service role, so it
+ * bypasses RLS; everything RLS would have checked is checked here first, with
+ * the user's own session (their role in resolveAuthContext, the organization
+ * they are working in, and every site, supplier and factor they reference),
+ * and every write names that organization explicitly.
+ */
+function entryWriter(): { ok: true; db: ReturnType<typeof createServiceClient> } | { ok: false; status: number; error: string } {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return { ok: false, status: 500, error: 'The server cannot save entries: SUPABASE_SERVICE_ROLE_KEY is not set. See docs/INSTALL.md.' };
+  }
+  return { ok: true, db: createServiceClient() };
+}
+
+/** A site or supplier the user names must be one their own session can see. */
+async function visible(supabase: Db, table: 'sites' | 'suppliers', id: string | null | undefined): Promise<boolean> {
+  if (!id) return true;
+  const { data } = await supabase.from(table).select('id').eq('id', id).maybeSingle();
+  return !!data;
+}
+
+/**
  * A write refused because the reporting year is closed (migration 051) is the
  * user's to resolve, not a server fault: say so with a 409 and the database's
  * own words, which name the year and who can reopen it.
@@ -175,8 +198,10 @@ export async function createEmissionEntry(
   const supabase = await createServerClient();
   const priced = await priceEmission(supabase, input);
   if (!priced.ok) return priced;
+  const writer = entryWriter();
+  if (!writer.ok) return writer;
 
-  const { data, error } = await supabase
+  const { data, error } = await writer.db
     .from('emission_entries')
     .insert({ ...priced.data, organization_id: auth.data.organizationId, created_by: auth.data.userId } as never)
     .select('*, sites(name)')
@@ -436,9 +461,13 @@ export async function createScope3Entry(
     };
   }
 
+  if (!(await visible(supabase, 'sites', input.siteId))) return { ok: false, status: 400, error: 'Unknown site.' };
+  if (!(await visible(supabase, 'suppliers', input.supplierId))) return { ok: false, status: 400, error: 'Unknown supplier.' };
   const priced = priceScope3({ ...input, factorValue, factorUnit, factorSource, factorDataYear }, factorId);
   if (!priced.ok) return priced;
-  const { data, error } = await supabase
+  const writer = entryWriter();
+  if (!writer.ok) return writer;
+  const { data, error } = await writer.db
     .from('scope3_entries')
     .insert({ ...priced.data, organization_id: auth.data.organizationId, created_by: auth.data.userId } as never)
     .select('*, suppliers(name), sites(name)')
@@ -505,7 +534,9 @@ export async function createEhsEntry(input: EhsEntryInput): Promise<EntryResult<
   const supabase = await createServerClient();
   const priced = await priceEhs(supabase, input);
   if (!priced.ok) return priced;
-  const { data, error } = await supabase
+  const writer = entryWriter();
+  if (!writer.ok) return writer;
+  const { data, error } = await writer.db
     .from('ehs_entries')
     .insert({ ...priced.data, organization_id: auth.data.organizationId, created_by: auth.data.userId } as never)
     .select('*, sites(name)')
@@ -625,15 +656,20 @@ async function loadForCorrection(
 }
 
 async function writeCorrection(
-  supabase: Db, table: CorrectableTable, id: string, before: Record<string, unknown>,
-  fields: RowFields, userId: string, reason: string, select: string,
+  table: CorrectableTable, id: string, before: Record<string, unknown>,
+  fields: RowFields, auth: { userId: string; organizationId: string }, reason: string, select: string,
 ): Promise<EntryResult<CorrectionResult>> {
   const changes = changedFields(table, before, { ...before, ...fields });
   if (changes.length === 0) return { ok: false, status: 400, error: 'Nothing would change. Edit a value before saving the correction.' };
-  const { data, error } = await supabase
+  const writer = entryWriter();
+  if (!writer.ok) return writer;
+  // The row was loaded with the user's session (so it is theirs to see); the
+  // write names the organization as well, since the service role bypasses RLS.
+  const { data, error } = await writer.db
     .from(table)
-    .update({ ...fields, corrected_at: new Date().toISOString(), corrected_by: userId, correction_reason: reason } as never)
+    .update({ ...fields, corrected_at: new Date().toISOString(), corrected_by: auth.userId, correction_reason: reason } as never)
     .eq('id', id)
+    .eq('organization_id', auth.organizationId)
     .is('deleted_at', null)
     .select(select)
     .maybeSingle();
@@ -674,7 +710,7 @@ export async function correctEmissionEntry(id: string, p: CorrectionPatch): Prom
   };
   const priced = await priceEmission(supabase, input);
   if (!priced.ok) return priced;
-  return writeCorrection(supabase, 'emission_entries', id, row, priced.data, auth.data.userId, p.reason, '*, sites(name)');
+  return writeCorrection('emission_entries', id, row, priced.data, auth.data, p.reason, '*, sites(name)');
 }
 
 export async function correctEhsEntry(id: string, p: CorrectionPatch): Promise<EntryResult<CorrectionResult>> {
@@ -700,7 +736,7 @@ export async function correctEhsEntry(id: string, p: CorrectionPatch): Promise<E
   };
   const priced = await priceEhs(supabase, input);
   if (!priced.ok) return priced;
-  return writeCorrection(supabase, 'ehs_entries', id, row, priced.data, auth.data.userId, p.reason, '*, sites(name)');
+  return writeCorrection('ehs_entries', id, row, priced.data, auth.data, p.reason, '*, sites(name)');
 }
 
 export async function correctScope3Entry(id: string, p: CorrectionPatch): Promise<EntryResult<CorrectionResult>> {
@@ -732,5 +768,32 @@ export async function correctScope3Entry(id: string, p: CorrectionPatch): Promis
     notes: keep(p.notes, (row.notes as string | null) ?? null) ?? undefined,
   }, (row.factor_id as string | null) ?? null);
   if (!priced.ok) return priced;
-  return writeCorrection(supabase, 'scope3_entries', id, row, priced.data, auth.data.userId, p.reason, '*, suppliers(name), sites(name)');
+  return writeCorrection('scope3_entries', id, row, priced.data, auth.data, p.reason, '*, suppliers(name), sites(name)');
+}
+
+/**
+ * Delete an entry (soft: it stays in the table and the audit log, out of every
+ * figure). Done here rather than from the browser for the same reason as a
+ * correction: since migration 052 only the server writes entry rows. A closed
+ * reporting year refuses it (409).
+ */
+export async function deleteEntry(table: CorrectableTable, id: string): Promise<EntryResult<{ id: string }>> {
+  const auth = await resolveAuthContext();
+  if (!auth.ok) return auth;
+  const supabase = await createServerClient();
+  const loaded = await loadForCorrection(supabase, table, id);
+  if (!loaded.ok) return loaded;
+  const writer = entryWriter();
+  if (!writer.ok) return writer;
+  const { data, error } = await writer.db
+    .from(table)
+    .update({ deleted_at: new Date().toISOString(), deleted_by: auth.data.userId } as never)
+    .eq('id', id)
+    .eq('organization_id', auth.data.organizationId)
+    .is('deleted_at', null)
+    .select('id')
+    .maybeSingle();
+  if (error) return writeError(error);
+  if (!data) return { ok: false, status: 404, error: 'That entry does not exist, or has been deleted.' };
+  return { ok: true, data: { id } };
 }

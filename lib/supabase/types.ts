@@ -748,6 +748,7 @@ export type Database = {
       }
       ehs_entries: {
         Row: {
+          deleted_by: string | null
           corrected_at: string | null
           corrected_by: string | null
           correction_reason: string | null
@@ -769,6 +770,7 @@ export type Database = {
           unit_normalized: string
         }
         Insert: {
+          deleted_by?: string | null
           corrected_at?: string | null
           corrected_by?: string | null
           correction_reason?: string | null
@@ -790,6 +792,7 @@ export type Database = {
           unit_normalized: string
         }
         Update: {
+          deleted_by?: string | null
           corrected_at?: string | null
           corrected_by?: string | null
           correction_reason?: string | null
@@ -836,6 +839,7 @@ export type Database = {
       }
       emission_entries: {
         Row: {
+          deleted_by: string | null
           corrected_at: string | null
           corrected_by: string | null
           correction_reason: string | null
@@ -871,6 +875,7 @@ export type Database = {
           unit_normalized: string
         }
         Insert: {
+          deleted_by?: string | null
           corrected_at?: string | null
           corrected_by?: string | null
           correction_reason?: string | null
@@ -906,6 +911,7 @@ export type Database = {
           unit_normalized: string
         }
         Update: {
+          deleted_by?: string | null
           corrected_at?: string | null
           corrected_by?: string | null
           correction_reason?: string | null
@@ -1427,6 +1433,7 @@ export type Database = {
       }
       import_batches: {
         Row: {
+          commit_started_at: string | null
           committed_at: string | null
           committed_count: number
           created_at: string
@@ -1439,6 +1446,7 @@ export type Database = {
           uploaded_by: string | null
         }
         Insert: {
+          commit_started_at?: string | null
           committed_at?: string | null
           committed_count?: number
           created_at?: string
@@ -1451,6 +1459,7 @@ export type Database = {
           uploaded_by?: string | null
         }
         Update: {
+          commit_started_at?: string | null
           committed_at?: string | null
           committed_count?: number
           created_at?: string
@@ -2886,6 +2895,7 @@ export type Database = {
       }
       scope3_entries: {
         Row: {
+          deleted_by: string | null
           corrected_at: string | null
           corrected_by: string | null
           correction_reason: string | null
@@ -2912,6 +2922,7 @@ export type Database = {
           supplier_id: string | null
         }
         Insert: {
+          deleted_by?: string | null
           corrected_at?: string | null
           corrected_by?: string | null
           correction_reason?: string | null
@@ -2938,6 +2949,7 @@ export type Database = {
           supplier_id?: string | null
         }
         Update: {
+          deleted_by?: string | null
           corrected_at?: string | null
           corrected_by?: string | null
           correction_reason?: string | null
@@ -3977,6 +3989,7 @@ export type Database = {
       auth_org_id: { Args: never; Returns: string }
       auth_user_role: { Args: never; Returns: string }
       close_reporting_year: { Args: { p_year: number; p_note?: string | null }; Returns: string }
+      delete_business_metric_value: { Args: { p_id: string }; Returns: undefined }
       provision_sandbox: { Args: never; Returns: string }
       record_close_figures: { Args: { p_event: string; p_figures: Json }; Returns: undefined }
       reopen_reporting_year: { Args: { p_year: number; p_reason: string }; Returns: string }

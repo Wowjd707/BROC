@@ -328,6 +328,16 @@ insert, update or delete of an emission, EHS or Scope 3 entry dated in it (or
 moved into or out of it) and of a business metric value for it, and the
 organization's `reporting_year_start` cannot change.
 
+### Who writes entries *(migration 052)*
+
+Only the server's calculation path writes `emission_entries`, `ehs_entries` and
+`scope3_entries`. A trigger (`entries_calculated_by_server`) refuses any insert
+or update from the `authenticated` or `anon` role; `lib/entries.ts` creates,
+corrects and deletes entries with the service role. Each table gains
+`deleted_by`. Because a service-role write has no `auth.uid()`,
+`record_audit()` attributes entry writes to `created_by` (insert),
+`deleted_by` (deletion) or `corrected_by` (correction).
+
 ### `audit_log`
 Append-only change history. A generic `record_audit()` trigger records every
 insert/update/delete on `emission_entries`, `ehs_entries`, `goals`, and
@@ -359,6 +369,12 @@ Adjustments are append-only, enforced the same way `audit_log` is: SELECT and
 INSERT policies exist and UPDATE and DELETE deliberately do not. `raw` never
 changes after insert, so `resolved` minus `raw` is always explained by the
 adjustment rows — that invariant is the whole design.
+
+`commit_started_at` *(053)* is the commit's claim on the batch. `commitBatch()`
+sets it in one conditional update before writing anything, so two commits at
+once (a double click, a retry) cannot both write every row. A claim older than
+ten minutes may be taken over, to finish a commit that died part-way; rows it
+already wrote are marked `committed` and are skipped.
 
 `created_entry_table` names where a committed row landed (`emission_entries` or
 `ehs_entries`). It is deliberately not a foreign key: emissions and the
@@ -571,7 +587,9 @@ water saving" is itself a data gap worth seeing.
 ## Supply chain
 
 ### `suppliers`
-Registry: contact, country, `industry`, `spend_usd`, `tier`.
+Registry: contact, country, `industry`, `spend_usd`, `tier`. Suppliers are
+deactivated (`is_active = false`), never deleted: there is no DELETE policy,
+and a delete would cascade to the supplier's survey responses.
 
 ### Surveys
 - `supplier_surveys` — a disclosure campaign with a `title`, `regulation_type`
@@ -816,6 +834,8 @@ date it was last verified.
 | 049 | Regulatory tracker content: Minnesota (`US-MN-PFAS`) and Maine (`US-ME-PFAS`) PFAS-in-products laws, sourced and verified 24 November 2026, linked to PFAS declarations in the capability map. Inserts only; a re-run never overwrites an entry updated since |
 | 050 | Security fix: only an admin may update a submitted CBAM declaration or EPR report, so an editor can no longer reopen one (which unlocked its imports or packaging quantities) |
 | 051 | Corrections in place (`corrected_at`, `corrected_by`, `correction_reason` on the three entry tables) and closing a reporting year: `reporting_period_events`, the lock triggers on entries and business metric values, and the close, reopen and record-figures functions |
+| 052 | Only the calculation writes an entry: signed-in sessions can no longer insert or update `emission_entries`, `ehs_entries` or `scope3_entries`; `deleted_by`; audit attribution for server writes. Fixes delete on the data entry screen, which 002's UPDATE policies had always refused |
+| 053 | Fixes from the December review: `cbam_supplier_factors` UPDATE gets a `WITH CHECK` and may not name another organization's supplier; `delete_business_metric_value()` (a business metric figure could not be deleted before); `import_batches.commit_started_at`, so a batch is committed once |
 
 ## Applying migrations
 

@@ -113,11 +113,14 @@ describe('practice workspace reset', () => {
     await h.db.query(`SELECT set_active_organization($1)`, [sandbox]);
     const practiceSite = await id(
       `INSERT INTO sites (organization_id, name) VALUES ($1,'Practice') RETURNING id`, [sandbox]);
+    // Entries are written by the server (service role) since migration 052.
+    await h.asServiceRole();
     await h.db.query(
       `INSERT INTO ehs_entries (organization_id, site_id, entry_date, metric_type, source_type,
          quantity, unit, quantity_normalized, unit_normalized, created_by)
        VALUES ($1,$2,'2026-08-31','water','municipal_consumption',1,'gallons',3.785,'liters',$3)`,
       [sandbox, practiceSite, admin]);
+    await h.signIn(admin);
 
     const err = await errorOf(`SELECT reset_sandbox()`);
     await h.db.query(`SELECT set_active_organization(null)`);

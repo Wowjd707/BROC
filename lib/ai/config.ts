@@ -41,7 +41,7 @@ const DEFAULT_BASE_URLS: Record<AiProviderId, string | null> = {
  * error says so.
  */
 const DEFAULT_MODELS: Record<AiProviderId, string | null> = {
-  anthropic: 'claude-opus-5',
+  anthropic: 'claude-opus-5-5',
   openai: null,
   'openai-compatible': null,
 };

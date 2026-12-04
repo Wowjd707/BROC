@@ -53,7 +53,9 @@ Two specific rules that have caused real problems:
   ways that take a day to diagnose, and it tempts the next person to work
   around RLS rather than fix the policy.
 - Never reach for the service-role client to "just make this query work". That
-  client bypasses RLS entirely. If a query needs it, the policy is wrong.
+  client bypasses RLS entirely. If a query needs it, the policy is wrong. The
+  deliberate exceptions are few and each says why: the survey endpoints (no
+  session to check), and the entry writes in `lib/entries.ts` (below).
 
 ### The service-role key is the crown jewel
 
@@ -65,21 +67,31 @@ browser can reach.
 something named `SERVICE`, `SECRET`, or `PRIVATE`. That check is cheap and the
 failure it prevents is total, so leave it in.
 
-### Calculation happens server-side — in the application
+### Only the calculation writes a CO₂e figure
 
-Through the application, a client cannot submit an arbitrary emission factor.
-Activity data goes in, `lib/entries.ts` is the single authoritative write path,
-and the factor and its source are resolved and recorded server-side.
+People control the inputs: activity data, and the emission factors behind it
+(custom factors, the Scope 3 factor library, an entry's contractual factor).
+They do not control the arithmetic or its result. `lib/entries.ts` is the only
+path that writes an emission, EHS or Scope 3 entry: it resolves the factors,
+calculates, and records the factor and its source, on creation, on every
+correction and on deletion.
 
-Be precise about what that does and does not cover. RLS lets an `editor` insert
-and update entry rows, because `lib/entries.ts` writes with the user's own
-session. So an editor who calls the Supabase API directly with their own token
-*can* write a row whose `co2e_kg` was not calculated by BROC. What stops that
-from being silent is the audit log: every insert and update on an entry table
-is recorded by a database trigger, with the user and the before/after row,
-whatever client made it. Treat editors as trusted to enter data, and the audit
-log — plus the `auditor` role for your assurance provider — as the control on
-what they entered.
+The database enforces it (migration 052). A signed-in user's session — the
+`authenticated` role every API request runs as — cannot insert or update a row
+in `emission_entries`, `ehs_entries` or `scope3_entries`; a trigger refuses it,
+whatever client sends it. So an editor calling the Supabase API with their own
+token cannot write a `co2e_kg`, a factor or any other field.
+
+That is why `lib/entries.ts` writes with the service role, and it is the
+narrowest use we could make of it. No RLS policy can say "only this calculation
+may write this column": a policy sees who is asking, not which code computed
+the values. Everything RLS would have checked is checked in code first, with
+the user's own session: their role (`resolveAuthContext`), the organization they
+are working in, and every site, supplier and factor they reference must be
+visible to them; each write then names that organization explicitly. The audit
+log still names the person, from the `created_by`, `corrected_by` and
+`deleted_by` the server records on the row. If you add a writer to these
+tables, put it in `lib/entries.ts` and keep those checks.
 
 ### Public surveys are tokenized and narrow
 
@@ -141,9 +153,26 @@ provider you configured. That is your decision to make and your DPA to hold.
 
 `next.config.ts` sets `X-Frame-Options: DENY`, a `frame-ancestors 'none'`
 policy, `X-Content-Type-Options: nosniff`, a `Referrer-Policy` that never sends
-a survey URL (and its token) to another site, and drops `X-Powered-By`. There
-is no script-src Content-Security-Policy; add one at your reverse proxy if you
+a survey URL (and its token) to another site, `Strict-Transport-Security`
+(two years; no `preload`, so a deployment can still back out of HTTPS-only),
+and drops `X-Powered-By`. There is no script-src Content-Security-Policy; add one at your reverse proxy if you
 need it.
+
+### Uploaded workbooks are checked before they are opened
+
+An .xlsx is a zip. The upload size cap counts compressed bytes, and a small
+file can inflate to gigabytes. `lib/zip-guard.ts` reads the zip's directory
+without inflating anything and refuses a workbook that declares more than
+150 MB uncompressed or 5,000 entries, uses ZIP64, or is not a zip at all.
+Every workbook import goes through `parseWorkbook`, which runs it first.
+
+### Deletes that RLS cannot express
+
+A soft delete is an UPDATE, and Postgres checks the updated row against the
+SELECT policy too, which hides deleted rows, so it is refused. Where a signed-in
+user needs one, it goes through a narrow `SECURITY DEFINER` function that checks
+role and organization itself: `delete_business_metric_value()` (053) is one.
+Entry deletes go through `lib/entries.ts` instead (052).
 
 ### What BROC does not defend against
 
