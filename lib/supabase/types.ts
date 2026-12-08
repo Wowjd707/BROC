@@ -226,6 +226,51 @@ export type Database = {
           },
         ]
       }
+      cbam_certificate_transactions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          emissions_year: number
+          id: string
+          kind: string
+          notes: string | null
+          organization_id: string
+          price_eur: number | null
+          quantity: number
+          registry_reference: string | null
+          transaction_date: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          emissions_year: number
+          id?: string
+          kind: string
+          notes?: string | null
+          organization_id?: string
+          price_eur?: number | null
+          quantity: number
+          registry_reference?: string | null
+          transaction_date: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          emissions_year?: number
+          id?: string
+          kind?: string
+          notes?: string | null
+          organization_id?: string
+          price_eur?: number | null
+          quantity?: number
+          registry_reference?: string | null
+          transaction_date?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       cbam_declarations: {
         Row: {
           authorised_declarant_number: string | null
@@ -287,6 +332,45 @@ export type Database = {
           registry_reference?: string | null
           status?: string
           submitted_on?: string | null
+          updated_at?: string
+          year?: number
+        }
+        Relationships: []
+      }
+      cbam_holding_checks: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          notes: string | null
+          organization_id: string
+          quarter: number
+          required_certificates: number
+          source: string
+          updated_at: string
+          year: number
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          organization_id?: string
+          quarter: number
+          required_certificates: number
+          source: string
+          updated_at?: string
+          year: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          organization_id?: string
+          quarter?: number
+          required_certificates?: number
+          source?: string
           updated_at?: string
           year?: number
         }

@@ -732,6 +732,30 @@ The 50-tonne threshold (Annex VII point 1) is kept per year in
 `lib/cbam-core.ts` with its citation; the year's totals, the declaration lines
 per CN code (Art. 6(2)) and the certificates are computed there, not stored.
 
+*Migration 054* adds the certificates themselves:
+
+- `cbam_certificate_transactions` — the declarant's record of each movement
+  the CBAM registry shows: `kind` (`purchase` / `surrender` / `repurchase` /
+  `cancellation`), `transaction_date`, `emissions_year` (the year of imports
+  the certificates cover, so certificates bought in 2027 for 2026 stay apart
+  from those for 2027), whole-number `quantity`, `price_eur` (required on a
+  purchase) and `registry_reference`. Nothing can be dated before sales open
+  on 1 February 2027 (Art. 20(1)), or before its emissions year starts.
+  Audited; only an admin deletes.
+- `cbam_holding_checks` — the registry's figure for a quarter-end holding
+  requirement (Art. 22(2)), one per organization, year (from 2027) and
+  quarter, refused without its source.
+
+`lib/cbam-certificates-core.ts` computes what is held, still to buy and held
+in excess for a year, the deadlines (surrender by 30 September, repurchase
+requests by 31 October, cancellation on 1 November; Art. 22–24), and from 2027
+the four quarter-end checks. A check starts at the end of the quarter after the
+50-tonne threshold is crossed (Art. 22(2a)). Without a registry figure it
+estimates 50% of the recorded embedded emissions to date, labelled as an
+estimate, because the registry's basis (default values without the mark-up, or
+last year's certificates for the same goods and origin, after the free
+allocation adjustment) is not the declared emissions.
+
 ### PPWR packaging and EPR *(migration 047)*
 
 Regulation (EU) 2025/40, applying from 12 August 2026, plus the same shape for
@@ -836,6 +860,7 @@ date it was last verified.
 | 051 | Corrections in place (`corrected_at`, `corrected_by`, `correction_reason` on the three entry tables) and closing a reporting year: `reporting_period_events`, the lock triggers on entries and business metric values, and the close, reopen and record-figures functions |
 | 052 | Only the calculation writes an entry: signed-in sessions can no longer insert or update `emission_entries`, `ehs_entries` or `scope3_entries`; `deleted_by`; audit attribution for server writes. Fixes delete on the data entry screen, which 002's UPDATE policies had always refused |
 | 053 | Fixes from the December review: `cbam_supplier_factors` UPDATE gets a `WITH CHECK` and may not name another organization's supplier; `delete_business_metric_value()` (a business metric figure could not be deleted before); `import_batches.commit_started_at`, so a batch is committed once |
+| 054 | CBAM certificates: `cbam_certificate_transactions` (bought, surrendered, repurchased, cancelled, per emissions year) and `cbam_holding_checks` (the registry's quarter-end figure); capability map description |
 
 ## Applying migrations
 

@@ -22,6 +22,8 @@ import {
 } from '@/lib/cbam-core';
 import { Breadcrumb } from '../Breadcrumb';
 import { ImportForm } from './ImportForm';
+import { CertificatesPanel } from './CertificatesPanel';
+import type { CertificateTx, HoldingCheckRow } from '@/lib/cbam-certificates-core';
 import { download, today, type Named, type Org, type ProductRow, type RuleRow, type ValueRow } from '../eudr/types';
 
 const t = (n: number, dp = 2) => n.toLocaleString(undefined, { maximumFractionDigits: dp });
@@ -35,19 +37,21 @@ interface Props {
   values: ValueRow[];
   imports: ImportRow[];
   declarations: DeclarationRow[];
+  transactions: CertificateTx[];
+  holdingChecks: HoldingCheckRow[];
   role: string;
   loadError: string | null;
 }
 
-export function CbamDashboard({ org, products, rules, suppliers, values, imports, declarations, role, loadError }: Props) {
+export function CbamDashboard({ org, products, rules, suppliers, values, imports, declarations, transactions, holdingChecks, role, loadError }: Props) {
   const router = useRouter();
   const canEdit = role === 'admin' || role === 'editor';
   const isAdmin = role === 'admin';
   const thisYear = new Date().getFullYear();
-  const years = useMemo(() => [...new Set([thisYear, ...imports.map(yearOf), ...declarations.map((d) => d.year)])]
-    .filter((y) => y >= 2026).sort((a, b) => b - a), [imports, declarations, thisYear]);
+  const years = useMemo(() => [...new Set([thisYear, ...imports.map(yearOf), ...declarations.map((d) => d.year), ...transactions.map((x) => x.emissions_year)])]
+    .filter((y) => y >= 2026).sort((a, b) => b - a), [imports, declarations, transactions, thisYear]);
   const [year, setYear] = useState(years[0] ?? thisYear);
-  const [tab, setTab] = useState<'imports' | 'declaration'>('imports');
+  const [tab, setTab] = useState<'imports' | 'declaration' | 'certificates'>('imports');
   const [open, setOpen] = useState<null | { id: string | null }>(null);
 
   const summary = useMemo(() => summariseYear(imports, year), [imports, year]);
@@ -79,8 +83,8 @@ export function CbamDashboard({ org, products, rules, suppliers, values, imports
         <div>
           <h1 className="text-xl sm:text-2xl font-semibold text-gray-900">CBAM</h1>
           <p className="text-sm text-gray-500 mt-1 max-w-2xl">
-            Imports of CBAM goods across all your parts, the 50-tonne threshold, and the annual declaration you submit in the
-            CBAM registry by 30 September. Record imports from a part&rsquo;s CBAM tab, or here. For a what-if figure
+            Imports of CBAM goods across all your parts, the 50-tonne threshold, the annual declaration you submit in the
+            CBAM registry by 30 September, and the certificates you buy and surrender. Record imports from a part&rsquo;s CBAM tab, or here. For a what-if figure
             before anything is imported, use the <Link href="/suppliers/cbam" className="text-emerald-700 hover:underline">CBAM estimator</Link>.
           </p>
         </div>
@@ -152,6 +156,7 @@ export function CbamDashboard({ org, products, rules, suppliers, values, imports
         <TabsList>
           <TabsTrigger value="imports">Imports ({rows.length})</TabsTrigger>
           <TabsTrigger value="declaration">Declaration {year}</TabsTrigger>
+          <TabsTrigger value="certificates">Certificates</TabsTrigger>
         </TabsList>
 
         <TabsContent value="imports" className="mt-4">
@@ -199,6 +204,11 @@ export function CbamDashboard({ org, products, rules, suppliers, values, imports
 
         <TabsContent value="declaration" className="mt-4 space-y-4">
           <DeclarationPanel key={`${year}-${decl?.id ?? 'new'}`} year={year} decl={decl} summary={summary} operator={org?.name ?? ''}
+            canEdit={canEdit} isAdmin={isAdmin} onChanged={refresh} />
+        </TabsContent>
+
+        <TabsContent value="certificates" className="mt-4">
+          <CertificatesPanel year={year} imports={imports} decl={decl} transactions={transactions} holdingChecks={holdingChecks}
             canEdit={canEdit} isAdmin={isAdmin} onChanged={refresh} />
         </TabsContent>
       </Tabs>

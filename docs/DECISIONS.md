@@ -9,14 +9,14 @@ hole.
 
 ## Migration status
 
-Migrations **001–053** are in `supabase/migrations/` (there is no 034). Apply in
+Migrations **001–054** are in `supabase/migrations/` (there is no 034). Apply in
 order. `docs/INSTALL.md` is the step-by-step; `supabase/verify_install.sql`
 proves the result.
 
 | Range | Re-runnable? |
 | --- | --- |
 | 001–007 | **No** — apply once on a fresh database. 006 renames and drops columns. |
-| 008–053 | **Yes**, except 024 once 033 is applied (033 re-categorised the tracker; see INSTALL.md). Verified on PostgreSQL 17.5: 001–037 apply clean and 008–037 re-apply with only that exception failing. Verified on PostgreSQL 16.15: 001–040 apply clean, 038–040 re-apply, and all 33 checks in `verify_install.sql` pass. 041 is verified in PGlite only (applies, re-applies, trigger behaviour); check 34 covers it. Check 35 (added after a live database was found without 036) covers 036. 042–053 are verified in PGlite only (RLS, append-only behaviour, re-apply, for 045 the freeze on filed statements, for 046 the lock on a declared year, for 047 the lock on a reported country-year, for 048 the rule that an answer needs evidence, for 049 that a re-run never overwrites a reviewed tracker entry, for 050 that an editor cannot reopen a submitted return, for 051 the year lock, its edges and its history, for 052 that a signed-in session cannot write an entry, and for 053 the cross-organization refusals, the metric delete and the import commit claim); checks 36–47 cover them. `tests/verify-install.test.ts` now runs every check against a clean install. |
+| 008–054 | **Yes**, except 024 once 033 is applied (033 re-categorised the tracker; see INSTALL.md). Verified on PostgreSQL 17.5: 001–037 apply clean and 008–037 re-apply with only that exception failing. Verified on PostgreSQL 16.15: 001–040 apply clean, 038–040 re-apply, and all 33 checks in `verify_install.sql` pass. 041 is verified in PGlite only (applies, re-applies, trigger behaviour); check 34 covers it. Check 35 (added after a live database was found without 036) covers 036. 042–054 are verified in PGlite only (RLS, append-only behaviour, re-apply, for 045 the freeze on filed statements, for 046 the lock on a declared year, for 047 the lock on a reported country-year, for 048 the rule that an answer needs evidence, for 049 that a re-run never overwrites a reviewed tracker entry, for 050 that an editor cannot reopen a submitted return, for 051 the year lock, its edges and its history, for 052 that a signed-in session cannot write an entry, for 053 the cross-organization refusals, the metric delete and the import commit claim, and for 054 the certificate record's tenancy and dates); checks 36–48 cover them. `tests/verify-install.test.ts` now runs every check against a clean install. |
 
 018 is the one migration that can legitimately refuse to apply: it adds a
 uniqueness guarantee, so a database already holding ambiguous duplicate factor
@@ -40,7 +40,7 @@ half-applied script must be able to finish on a second run.
 | Goals & projects | Targets across GHG, water and waste; SBTi 1.5 °C pathways (GHG only); pipeline pro-rated by in-service date and denominated per metric; gap-to-target on all three |
 | Suppliers | Registry, tokenized public surveys (CBAM/EUDR/PFAS/general), CBAM calculator |
 | Products and Parts | Part list with HS, CN and HTS codes, cited scope rules per regulation, append-only compliance values from surveys, imports and manual entry |
-| CBAM | `/products/cbam` and each part's CBAM tab: imports with sourced embedded emissions, the 50 t threshold, the annual declaration pack; a submitted year's imports locked (046) |
+| CBAM | `/products/cbam` and each part's CBAM tab: imports with sourced embedded emissions, the 50 t threshold, the annual declaration pack; a submitted year's imports locked (046); certificates bought, held and surrendered, deadlines, and the quarter-end 50% check from 2027 (054) |
 | EUDR | `/products/eudr` and each part's EUDR tab: plots with validated geolocation, Art. 10/11 risk assessments, shipments with a readiness check, TRACES-ready GeoJSON and statement, filed statements frozen (045) |
 | PPWR and packaging EPR | `/products/ppwr` and each part's PPWR tab: packaging by material and function with evidence for the substance limits, units placed per country or US state, tonnes by material, registrations, the report pack per country and year; a submitted country-year's placements locked (047) |
 | PFAS | `/products/pfas` and a PFAS tab on every part: an evidenced declaration (contains, none, unknown) with substances, the Minnesota, Maine and TSCA rules each part touches with sources and a verified date, and a substance inventory (048) |
@@ -112,10 +112,14 @@ half-applied script must be able to finish on a second run.
   OpenAI adapter sends `max_completion_tokens` for provider `openai` and
   `max_tokens` for `openai-compatible`; a mismatch with your endpoint surfaces
   the provider's own error verbatim.
-- **CBAM's quarterly holding check is not built.** From 2027 a declarant must
-  hold certificates for at least 50% of the year's embedded emissions at each
-  quarter end (Art. 22(2)); its reference basis is not the same as the
-  declared emissions, so BROC does not estimate it yet.
+- **CBAM's quarterly holding check is an estimate until you record the
+  registry's figure.** The registry measures the 50% against default values
+  without the mark-up, or last year's certificates for the same goods and
+  origin, after the free allocation adjustment (Art. 22(2)). BROC has none of
+  those, so it shows 50% of the recorded embedded emissions, labelled as an
+  estimate, until the registry's figure is entered for the quarter. It also
+  counts certificates per emissions year; the registry may let certificates
+  bought for one year be used for the next.
 - **EUDR filing is manual, by design for now.** BROC prepares the GeoJSON file
   and the statement fields; someone enters them in TRACES and records the
   reference it returns. There is no TRACES API integration.
@@ -329,7 +333,9 @@ changed, change it knowingly and update this list.
 - **CBAM figures always carry a source, and BROC never fills one in.** No
   default emission value, benchmark or deduction is computed or shipped; an
   import without emissions is reported as missing, never as zero, and a
-  submitted year's imports are locked until an admin reopens it.
+  submitted year's imports are locked until an admin reopens it. The same
+  holds for certificates: BROC records what the registry shows and buys
+  nothing (054).
 - **A filed EUDR statement is frozen.** Once a shipment has a TRACES
   reference, a trigger refuses changes to what it declared and to its plots,
   and refuses deleting it; only withdrawal and notes remain. The record of what

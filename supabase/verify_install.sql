@@ -488,6 +488,14 @@ checks(sort_key, check_name, status, detail) AS (
                          AND column_name = 'commit_started_at')
       THEN 'PASS' ELSE 'FAIL' END,
     'Without 053 a CBAM supplier factor can be moved to another organization, a business metric figure cannot be deleted, and a double-clicked import commit enters every row twice. Re-apply 053 if this fails.'
+
+  UNION ALL SELECT 48, 'CBAM certificates are in place',
+    -- Looked up by name, not ::regclass, so a missing table is a FAIL rather than an error.
+    CASE WHEN (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public' AND c.relrowsecurity
+                  AND c.relname IN ('cbam_certificate_transactions', 'cbam_holding_checks')) = 2
+      THEN 'PASS' ELSE 'FAIL' END,
+    'The Certificates tab on the CBAM page reads these. Re-apply 054 if this fails.'
 )
 
 SELECT

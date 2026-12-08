@@ -2,6 +2,7 @@ import 'server-only';
 import type { createServerClient } from '@/lib/supabase/server';
 import { fetchAll } from '@/lib/fetch-all';
 import type { ImportRow, DeclarationRow } from '@/lib/cbam-core';
+import type { CertificateTx, HoldingCheckRow } from '@/lib/cbam-certificates-core';
 import type { ComponentRow, PlacementRow, RegistrationRow, ReportRow } from '@/lib/ppwr-core';
 import type { DeclarationRow as PfasDeclaration, SubstanceRow } from '@/lib/pfas-core';
 // JSONB columns (geometry, criteria, upstream_references) come back typed as Json; their shape is enforced by
@@ -76,6 +77,27 @@ export async function loadCbam(supabase: Supabase): Promise<{ data: CbamData; er
       declarations: (declarations.data ?? []) as unknown as DeclarationRow[],
     },
     error: [imports, declarations].find((r) => r.error)?.error?.message ?? null,
+  };
+}
+
+/** Certificates bought, held and surrendered, and the registry's quarterly figures (migration 054). */
+export async function loadCbamCertificates(supabase: Supabase): Promise<{
+  data: { transactions: CertificateTx[]; checks: HoldingCheckRow[] }; error: string | null;
+}> {
+  const [transactions, checks] = await Promise.all([
+    fetchAll((from, to) => supabase
+      .from('cbam_certificate_transactions')
+      .select('id, kind, transaction_date, emissions_year, quantity, price_eur, registry_reference, notes')
+      .order('transaction_date', { ascending: false }).order('id').range(from, to)),
+    supabase.from('cbam_holding_checks').select('id, year, quarter, required_certificates, source, notes').order('year').order('quarter'),
+  ]);
+  return {
+    // kind is constrained by a CHECK in migration 054.
+    data: {
+      transactions: (transactions.data ?? []) as unknown as CertificateTx[],
+      checks: (checks.data ?? []) as unknown as HoldingCheckRow[],
+    },
+    error: [transactions, checks].find((r) => r.error)?.error?.message ?? null,
   };
 }
 
