@@ -1,4 +1,5 @@
 import { createServerClient } from '@/lib/supabase/server';
+import { fetchAll } from '@/lib/fetch-all';
 import { notFound } from 'next/navigation';
 import { ImportReviewClient } from './ImportReviewClient';
 import { FAMILY_COLUMNS, type EntryFamily } from '@/lib/staged-import-core';
@@ -24,11 +25,13 @@ export default async function ImportReviewPage({ params }: { params: Promise<{ b
 
   if (!batch) notFound();
 
-  const { data: rows } = await supabase
+  // Every page: past 1,000 rows a plain read showed only the first 1,000.
+  const { data: rows } = await fetchAll((from, to) => supabase
     .from('import_batch_rows')
     .select('id, line_number, raw, resolved, status, error')
     .eq('batch_id', batchId)
-    .order('line_number');
+    .order('line_number').order('id')
+    .range(from, to));
 
   const { data: adjustments } = await supabase
     .from('import_row_adjustments')

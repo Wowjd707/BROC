@@ -53,6 +53,22 @@ export async function POST(request: NextRequest) {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
   const service = createServiceClient();
 
+  // Refuse an address that already has a profile, before asking Supabase to
+  // send anything. For someone with a pending invitation from another
+  // organization, Supabase hands back that existing, unconfirmed account and
+  // re-sends their invitation; the profile insert below then failed, and the
+  // clean-up deleted the account, wiping out the other organization's
+  // invitation. Case-insensitive, because sign-up stores the address as typed.
+  const { data: existing, error: lookupError } = await service
+    .from('users').select('id').ilike('email', email.replace(/[\\%_]/g, (c) => `\\${c}`)).limit(1);
+  if (lookupError) {
+    console.error('[invite] could not check for an existing account:', lookupError.message);
+    return NextResponse.json({ error: 'The invitation could not be checked. Try again.' }, { status: 500 });
+  }
+  if (existing?.length) {
+    return NextResponse.json({ error: 'Someone with that email already has an account on this deployment.' }, { status: 400 });
+  }
+
   const { data: invited, error } = await service.auth.admin.inviteUserByEmail(email, {
     data: { organization_id: inviter.organization_id, role },
     redirectTo: `${appUrl.replace(/\/$/, '')}/invite/accept`,
@@ -83,8 +99,13 @@ export async function POST(request: NextRequest) {
 
   if (profileError) {
     // Without a profile the invite link leads to an empty, unusable account.
-    // Take the auth user back out so the admin can simply try again.
-    await service.auth.admin.deleteUser(invited.user.id);
+    // Take the auth user back out so the admin can simply try again, but only
+    // one this request created: an account Supabase reports as older, or one
+    // with a profile, belongs to someone else and is left alone.
+    const { data: owned } = await service.from('users').select('id').eq('id', invited.user.id).maybeSingle();
+    const createdAt = Date.parse(invited.user.created_at ?? '');
+    const createdNow = Number.isFinite(createdAt) && Date.now() - createdAt < 5 * 60_000;
+    if (!owned && createdNow) await service.auth.admin.deleteUser(invited.user.id);
     const message = profileError.code === '23505'
       ? 'Someone with that email already has an account on this deployment.'
       : 'The invitation could not be completed.';

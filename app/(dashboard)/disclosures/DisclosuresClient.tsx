@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { fmtFigure } from '@/lib/utils';
+import { fmtFigure, todayLocal } from '@/lib/utils';
 import {
   resolveMetric, requirementState, coveragePercent,
   type InventoryInput, type RequirementState,
@@ -279,7 +279,7 @@ export function DisclosuresClient({
     const model = buildReportModel({
       orgName,
       reportingYear: currentYear,
-      generatedAt: new Date().toISOString().slice(0, 10),
+      generatedAt: todayLocal(),
       framework: {
         code: framework.code,
         name: framework.name,

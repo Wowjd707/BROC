@@ -74,6 +74,10 @@ export function BoundaryPanel({
 
   async function save() {
     if (!isAdmin) return;
+    // A cleared box used to save as 0%, which silently took the site out of
+    // every equity-share figure. Blank or out of range is refused instead.
+    const bad = sites.find((s) => s.ownership_percent != null && !(Number.isFinite(s.ownership_percent) && s.ownership_percent >= 0 && s.ownership_percent <= 100));
+    if (bad) { toast(`Enter ${bad.name}'s ownership share as a number from 0 to 100.`, 'error'); return; }
     setSaving(true);
     try {
       const { error: orgError } = await supabase
@@ -260,7 +264,7 @@ export function BoundaryPanel({
               <tbody>
                 {sites.map((s) => {
                   const share = consolidationShare(
-                    { ownership_percent: Number(s.ownership_percent ?? 100), is_controlled: s.is_controlled ?? true },
+                    { ownership_percent: s.ownership_percent == null ? 100 : Number.isFinite(s.ownership_percent) ? s.ownership_percent : 0, is_controlled: s.is_controlled ?? true },
                     approach,
                   );
                   return (
@@ -270,9 +274,9 @@ export function BoundaryPanel({
                         <div className="flex items-center gap-1.5 max-w-[120px]">
                           <Input
                             type="number" min="0" max="100" step="0.01"
-                            value={s.ownership_percent ?? 100}
+                            value={s.ownership_percent != null && Number.isNaN(s.ownership_percent) ? '' : (s.ownership_percent ?? 100)}
                             disabled={!isAdmin || !showOwnership}
-                            onChange={(e) => updateSite(s.id, { ownership_percent: Number(e.target.value) })}
+                            onChange={(e) => updateSite(s.id, { ownership_percent: e.target.value.trim() === '' ? NaN : Number(e.target.value) })}
                             className={cn('h-8', !showOwnership && 'opacity-50')}
                           />
                           <span className={cn('text-xs', showOwnership ? 'text-gray-500' : 'text-gray-300')}>%</span>

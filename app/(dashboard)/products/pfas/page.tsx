@@ -16,7 +16,7 @@ export default async function PfasPage() {
   const [products, suppliers, pfas] = await Promise.all([
     fetchAll((from, to) => supabase
       .from('products').select('id, part_number, description, supplier_id, country_of_origin, is_active').order('part_number').range(from, to)),
-    supabase.from('suppliers').select('id, name').eq('is_active', true).order('name'),
+    fetchAll((from, to) => supabase.from('suppliers').select('id, name').eq('is_active', true).order('name').order('id').range(from, to)),
     loadPfas(supabase),
   ]);
   const loadError = pfas.error ?? [products, suppliers].find((r) => r.error)?.error?.message ?? null;

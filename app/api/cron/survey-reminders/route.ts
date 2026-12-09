@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServiceClient } from '@/lib/supabase/server';
 import { fetchAll } from '@/lib/fetch-all';
 import { isReminderDue } from '@/lib/survey-reminder-core';
@@ -33,7 +34,10 @@ export async function GET(request: NextRequest) {
   if (!secret) {
     return NextResponse.json({ error: 'CRON_SECRET is not set, so the reminder job is disabled.' }, { status: 503 });
   }
-  if (request.headers.get('authorization') !== `Bearer ${secret}`) {
+  // Compared in constant time, over hashes so the lengths always match: a plain
+  // !== returns sooner the earlier the first wrong character.
+  const digest = (v: string) => createHash('sha256').update(v).digest();
+  if (!timingSafeEqual(digest(request.headers.get('authorization') ?? ''), digest(`Bearer ${secret}`))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

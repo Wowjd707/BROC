@@ -20,6 +20,12 @@ const nextConfig: NextConfig = {
   },
   outputFileTracingRoot: projectRoot,
 
+  // Loaded by Node at run time rather than bundled. exceljs reaches unzipper,
+  // whose S3 reader requires the optional '@aws-sdk/client-s3' inside a
+  // function BROC never calls; the bundler resolves every require it can see
+  // and fails the build on that one. Server-only: no client code imports it.
+  serverExternalPackages: ['exceljs'],
+
   // Baseline response headers for every route. The Content-Security-Policy
   // below carries only `frame-ancestors`: a script-src policy strict enough to
   // matter needs nonces threaded through Next's inline scripts, and a loose one

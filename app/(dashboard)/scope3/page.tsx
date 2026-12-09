@@ -45,13 +45,15 @@ export default async function Scope3Page({
         .order('entry_date', { ascending: false }).order('id')
         .range(from, to)),
       supabase.from('scope3_categories').select('*').order('category_number'),
-      supabase
+      // Every page: a large library or supplier base runs past the 1,000-row cap.
+      fetchAll((from, to) => supabase
         .from('scope3_factors')
         .select('*')
         .eq('is_active', true)
         .order('category_number')
-        .order('activity_key'),
-      supabase.from('suppliers').select('id, name').eq('is_active', true).order('name'),
+        .order('activity_key').order('id')
+        .range(from, to)),
+      fetchAll((from, to) => supabase.from('suppliers').select('id, name').eq('is_active', true).order('name').order('id').range(from, to)),
       supabase.from('sites').select('id, name').eq('is_active', true).order('name'),
     ]);
 

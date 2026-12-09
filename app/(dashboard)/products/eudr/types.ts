@@ -1,3 +1,4 @@
+import { todayLocal } from '@/lib/utils';
 import type { Geometry, RiskAssessmentRow } from '@/lib/eudr-core';
 
 export interface Org { id: string; name: string; legal_address: string | null; eori_number: string | null }
@@ -27,15 +28,8 @@ export interface Shipment {
 export interface Link { shipment_id: string; plot_id: string }
 export interface ValueRow { id: string; product_id: string; field_key: string; value: string; recorded_at: string }
 
-/**
- * Today's date where the user is, as YYYY-MM-DD. toISOString() gives the UTC
- * date, which in the Americas turns over in the evening: a deadline or a
- * quarter end looked passed hours early.
- */
-export const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+/** Today's date where the user is (lib/utils.ts explains why not toISOString). */
+export const today = () => todayLocal();
 
 /** The HS code a statement should carry: the product's HS code, else the first six digits of its CN or HTS code. */
 export function hsFor(p: ProductRow | undefined): string | null {

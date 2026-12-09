@@ -22,7 +22,7 @@ export default async function ProductsPage() {
       .select('id, part_number, description, hs_code, cn_code, hts_code, supplier_id, country_of_origin, business_unit_id, site_id, owner_user_id, notes, is_active')
       .order('part_number')
       .range(from, to)),
-    supabase.from('suppliers').select('id, name, contact_email').eq('is_active', true).order('name'),
+    fetchAll((from, to) => supabase.from('suppliers').select('id, name, contact_email').eq('is_active', true).order('name').order('id').range(from, to)),
     supabase.from('business_units').select('id, name').order('name'),
     supabase.from('sites').select('id, name').order('name'),
     supabase.from('users').select('id, email, first_name, last_name').eq('is_active', true).order('email'),

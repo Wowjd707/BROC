@@ -153,7 +153,10 @@ export async function runRegulatoryWatch(options: {
       .eq('is_active', true);
     if (options.onlyItemCode) query = query.eq('code', options.onlyItemCode);
 
-    const { data: items } = await query;
+    // An error here used to read as "no items", and the run was recorded as a
+    // clean pass over zero sources.
+    const { data: items, error: itemsError } = await query;
+    if (itemsError) throw new Error(`Could not read the tracked regimes: ${itemsError.message}`);
 
     for (const item of (items ?? []) as ItemRow[]) {
       for (const url of sourceUrls(item.sources)) {
@@ -173,19 +176,23 @@ export async function runRegulatoryWatch(options: {
           totals.failed += 1;
           // A source we could not read is worth a reviewer's attention, but it
           // carries no patch: there is nothing to propose from a page nobody saw.
-          await supabase.from('regulatory_change_proposals').insert({
+          const { error: failedInsertError } = await supabase.from('regulatory_change_proposals').insert({
             run_id: runId, item_code: item.code, source_url: url,
             change_kind: 'fetch_failed',
             detected_summary: evaluation.summary,
             proposed_patch: {},
           });
-          totals.proposals += 1;
+          if (failedInsertError) console.error('[regulatory-watch] could not record a failed fetch:', item.code, failedInsertError.message);
+          else totals.proposals += 1;
           continue;
         }
 
         // Baseline is written for every readable outcome, including cosmetic
         // change — otherwise the same trivial diff would resurface every run.
-        await supabase.from('regulatory_source_snapshots').upsert({
+        // For a real change it is written only after the proposal is: moving
+        // the baseline first meant a failed proposal insert lost the change for
+        // good, because the next run compared against the new text.
+        const writeBaseline = () => supabase.from('regulatory_source_snapshots').upsert({
           item_code: item.code,
           source_url: url,
           content_hash: evaluation.hash,
@@ -194,7 +201,11 @@ export async function runRegulatoryWatch(options: {
           fetched_at: new Date().toISOString(),
         }, { onConflict: 'item_code,source_url' });
 
-        if (evaluation.outcome !== 'changed' || !evaluation.diff) continue;
+        if (evaluation.outcome !== 'changed' || !evaluation.diff) {
+          const { error: baselineError } = await writeBaseline();
+          if (baselineError) console.error('[regulatory-watch] could not store a baseline:', item.code, baselineError.message);
+          continue;
+        }
 
         totals.changed += 1;
         const diffExcerpt = buildDiffExcerpt(evaluation.diff);
@@ -248,7 +259,7 @@ export async function runRegulatoryWatch(options: {
           }
         }
 
-        await supabase.from('regulatory_change_proposals').insert({
+        const { error: proposalError } = await supabase.from('regulatory_change_proposals').insert({
           run_id: runId,
           item_code: item.code,
           source_url: url,
@@ -261,7 +272,15 @@ export async function runRegulatoryWatch(options: {
           ai_ungrounded: ungrounded,
           proposed_patch: { ...patch },
         });
+        if (proposalError) {
+          // Baseline left where it was, so the next run finds the change again.
+          console.error('[regulatory-watch] could not record a change:', item.code, proposalError.message);
+          totals.failed += 1;
+          continue;
+        }
         totals.proposals += 1;
+        const { error: baselineError } = await writeBaseline();
+        if (baselineError) console.error('[regulatory-watch] could not store a baseline:', item.code, baselineError.message);
       }
     }
 

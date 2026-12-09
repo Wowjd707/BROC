@@ -1,5 +1,6 @@
 import 'server-only';
 import { createServerClient } from './supabase/server';
+import { fetchAll } from './fetch-all';
 import { parseCsvToObjects } from './csv';
 import { parseWorkbook } from './workbook-parse';
 import { resolveOrgContext } from './org-context';
@@ -35,13 +36,20 @@ export async function importProductFile(
   if (rows.length === 0) return { ok: false, status: 400, error: 'That file has a header row and no data rows.' };
 
   const supabase = await createServerClient();
-  const [{ data: suppliers }, { data: bus }, { data: sites }, { data: users }, { data: existing }] = await Promise.all([
-    supabase.from('suppliers').select('id, name').eq('is_active', true),
-    supabase.from('business_units').select('id, name'),
-    supabase.from('sites').select('id, name'),
-    supabase.from('users').select('id, email'),
-    supabase.from('products').select('id, part_number'),
+  const lookupsRead = await Promise.all([
+    // Every page: an ERP part list or supplier base runs past the server's
+    // 1,000-row cap. A part beyond it was not found, so re-importing the list
+    // created a second copy of it instead of updating the first.
+    fetchAll((from, to) => supabase.from('suppliers').select('id, name').eq('is_active', true).order('id').range(from, to)),
+    fetchAll((from, to) => supabase.from('business_units').select('id, name').order('id').range(from, to)),
+    fetchAll((from, to) => supabase.from('sites').select('id, name').order('id').range(from, to)),
+    fetchAll((from, to) => supabase.from('users').select('id, email').order('id').range(from, to)),
+    fetchAll((from, to) => supabase.from('products').select('id, part_number').order('id').range(from, to)),
   ]);
+  // A partial list is worse than none: a part missing from it is created again.
+  const lookupError = lookupsRead.find((r) => r.error)?.error;
+  if (lookupError) return { ok: false, status: 500, error: `Your existing records could not be read: ${lookupError.message}` };
+  const [{ data: suppliers }, { data: bus }, { data: sites }, { data: users }, { data: existing }] = lookupsRead;
   const byName = (list: { id: string; name: string }[] | null) =>
     new Map((list ?? []).map((x) => [x.name.trim().toLowerCase(), x.id]));
   const lookups: Lookups = {

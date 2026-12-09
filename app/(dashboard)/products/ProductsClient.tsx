@@ -1,5 +1,6 @@
 'use client';
 
+import { todayLocal } from '@/lib/utils';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -132,7 +133,7 @@ function draftOf(p: Product): Draft {
   };
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayLocal();
 
 export function ProductsClient({
   products, suppliers, businessUnits, sites, users, rules, values, surveys, org, eudr, cbam, ppwr, pfas, role, loadError,

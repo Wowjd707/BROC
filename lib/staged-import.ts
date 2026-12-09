@@ -1,5 +1,6 @@
 import 'server-only';
 import { createServerClient } from './supabase/server';
+import { fetchAll } from './fetch-all';
 import { resolveOrgContext } from './org-context';
 import { parseCsvToObjects } from './csv';
 import { parseWorkbook } from './workbook-parse';
@@ -208,10 +209,13 @@ async function recordAutoAdjustments(
   organizationId: string,
 ): Promise<void> {
   const supabase = await createServerClient();
-  const { data: rows } = await supabase
+  // Every page: a read without one stopped at the server's 1,000-row cap.
+  const { data: rows } = await fetchAll((from, to) => supabase
     .from('import_batch_rows')
     .select('id, line_number')
-    .eq('batch_id', batchId);
+    .eq('batch_id', batchId)
+    .order('line_number').order('id')
+    .range(from, to));
 
   const idByLine = new Map((rows ?? []).map((r) => [r.line_number, r.id]));
 
@@ -338,12 +342,21 @@ export async function commitBatch(batchId: string): Promise<Result<{
     return { ok: false, status: 409, error: 'This batch is already being committed. Wait for it to finish, then reload.' };
   }
 
-  const { data: rows } = await supabase
+  // Every page. A plain read stopped at the server's 1,000-row cap, so a
+  // larger file committed its first 1,000 rows and then marked the batch
+  // committed: the rest were never entered, and nothing said so.
+  const { data: rows, error: rowsError } = await fetchAll((from, to) => supabase
     .from('import_batch_rows')
     .select('id, line_number, resolved, status')
     .eq('batch_id', batchId)
     .in('status', ['valid', 'needs_review'])
-    .order('line_number');
+    .order('line_number').order('id')
+    .range(from, to));
+  if (rowsError) {
+    // Release the claim so the commit can simply be tried again.
+    await supabase.from('import_batches').update({ commit_started_at: null }).eq('id', batchId);
+    return { ok: false, status: 500, error: `The batch's rows could not be read: ${rowsError.message}` };
+  }
 
   const family = batch.family as EntryFamily;
   const failures: { line: number; message: string }[] = [];

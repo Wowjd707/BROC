@@ -45,6 +45,13 @@ export async function POST(request: NextRequest) {
     if (typeof orgName !== 'string' || orgName.trim().length > MAX_ORG_NAME_LENGTH) {
       return NextResponse.json({ error: 'Organization name is too long.' }, { status: 400 });
     }
+    // This route is public. Anything else it stores must be short text, or
+    // absent: it went straight into the insert before.
+    const optional = { firstName, lastName, industry, hqCountry } as Record<string, unknown>;
+    const badField = Object.entries(optional).find(([, v]) => v != null && (typeof v !== 'string' || v.length > 100));
+    if (badField || typeof userId !== 'string' || typeof email !== 'string' || email.length > 254) {
+      return NextResponse.json({ error: 'One of the fields is not valid.' }, { status: 400 });
+    }
 
     const service = createServiceClient();
 

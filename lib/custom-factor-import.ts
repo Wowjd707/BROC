@@ -1,4 +1,5 @@
 import 'server-only';
+import { fetchAll } from './fetch-all';
 import { isSiteKeyed } from './custom-factors-core';
 import { createServerClient } from './supabase/server';
 import { parseCsvToObjects } from './csv';
@@ -126,12 +127,14 @@ async function findExistingCollisions(
   const categories = Array.from(new Set(mapped.map((m) => m.row.factor_category)));
   const keys = Array.from(new Set(mapped.map((m) => m.row.factor_key)));
 
-  const { data: existing } = await supabase
+  const { data: existing } = await fetchAll((from, to) => supabase
     .from('custom_emission_factors')
     .select('factor_category, factor_key, effective_from, factor_source')
     .eq('is_active', true)
     .in('factor_category', categories)
-    .in('factor_key', keys);
+    .in('factor_key', keys)
+    .order('id')
+    .range(from, to));
 
   if (!existing || existing.length === 0) return [];
 

@@ -1,4 +1,5 @@
 import { createServerClient } from '@/lib/supabase/server';
+import { fetchAll } from '@/lib/fetch-all';
 import { evidenceOrganizationId, loadEvidenceCounts } from '@/lib/evidence';
 import { FactorsClient } from './FactorsClient';
 
@@ -17,11 +18,12 @@ export default async function FactorsPage() {
 
   const [{ data: customFactors }, { data: sites }, { data: scope1Fuels }, { data: refrigerants }] =
     await Promise.all([
-      supabase
+      fetchAll((from, to) => supabase
         .from('custom_emission_factors')
         .select('*')
         .order('factor_category')
-        .order('effective_from', { ascending: false }),
+        .order('effective_from', { ascending: false }).order('id')
+        .range(from, to)),
       supabase.from('sites').select('id, name').eq('is_active', true).order('name'),
       supabase.from('scope1_emission_factors').select('fuel_type, co2e_factor').order('fuel_type'),
       supabase

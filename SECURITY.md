@@ -123,6 +123,14 @@ it. Tenant *data* stays isolated by RLS, but two things are deployment-wide:
 - **Your AI key and outbound requests.** Disclosure drafting and the
   regulatory watch run on the deployment's configured provider and network.
 
+### Invitations never touch an existing account
+
+An address that already has a profile is refused before Supabase is asked to
+send anything, and if creating the profile fails, the clean-up deletes only an
+account that request itself created. Before December 2026 the clean-up could
+delete someone's pending account from another organization's invitation, on a
+deployment that hosts several.
+
 ### Deactivating a user removes their access
 
 Settings → Team → Deactivate sets `users.is_active = false`. Since migration
@@ -214,15 +222,18 @@ worth the thirty seconds. If you find a vulnerable transitive dependency that
 actually reaches exploitable code here, that is a valid report under this
 policy.
 
-Current state: `npm audit --omit=dev` reports no vulnerabilities. Next.js is
-on 16.4.2, which closes the published 16.2.x advisories (several were
-middleware/proxy bypasses, which matter here because `proxy.ts` is the login
-redirect), and `package.json` overrides `exceljs`'s `uuid` dependency to a
-patched release.
+Current state (December 2026): Next.js is on 16.5.0, and `package.json`
+overrides two of `exceljs`'s dependencies to patched releases: `uuid`, and
+`unzipper` (a high-severity "zip slip" advisory, GHSA-2756-j7rr-9464, about
+writing extracted files outside their folder). BROC never extracts to disk:
+workbooks are read in memory with `xlsx.load`, which uses JSZip. The override
+is there so the advisory does not have to be argued every time someone audits.
 
-The full `npm audit` still reports one development-only chain:
-`eslint-config-next` → `fast-glob` → `micromatch` → `braces`. No patched
-`braces` release exists yet, and `npm audit fix --force` would "fix" it by
-downgrading to a years-old eslint-config-next, so leave it. It runs only when
-you lint your own source files, and nothing from it ships in the built
-application or the Docker image.
+`npm audit --omit=dev` still reports one moderate chain, five entries for one
+advisory: `exceljs` → `archiver` → `archiver-utils` → `glob`
+(GHSA-c6wh-w8c3-cv3g, an `ignore` pattern bypassed when the search root
+contains braces). `archiver` uses `glob` only to add files from a directory to
+a zip; BROC writes workbooks from memory and never searches the file system,
+so the code is not reached. `npm audit fix --force` would replace `exceljs`
+with a breaking release, and no `exceljs` release depends on a patched
+`archiver` yet, so leave it until one does.

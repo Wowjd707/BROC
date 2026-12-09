@@ -1,4 +1,5 @@
 import 'server-only';
+import { fetchAll } from './fetch-all';
 import { createServerClient } from './supabase/server';
 import { parseCsvToObjects } from './csv';
 import { parseWorkbook } from './workbook-parse';
@@ -51,10 +52,15 @@ export async function importSupplierFile(
   const supabase = await createServerClient();
 
   // RLS-scoped, so this is the caller's own list.
-  const { data: existing } = await supabase
+  // Every page: past the 1,000-row cap a supplier already on file was not
+  // seen, and re-importing the list added it a second time.
+  const { data: existing, error: existingError } = await fetchAll((from, to) => supabase
     .from('suppliers')
     .select('name, contact_email')
-    .eq('is_active', true);
+    .eq('is_active', true)
+    .order('id')
+    .range(from, to));
+  if (existingError) return { ok: false, status: 500, error: `Your existing suppliers could not be read: ${existingError.message}` };
 
   const names = new Set((existing ?? []).map((s) => s.name.trim().toLowerCase()));
   const emails = new Set(
