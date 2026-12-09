@@ -58,7 +58,8 @@ before you close:
   or residual-mix release, for example). A correction made later re-prices with
   the factor tables as they stand then, so decide on factor updates first.
 - **Entries saved before migration 039** carry `scope2_market_basis =
-  'legacy'`. Re-save them; `docs/FACTORS.md` has the query.
+  'legacy'`. Correct them so they are recalculated under the current Scope 2
+  method; `docs/FACTORS.md` says which to do first.
 
 ## 3. Product and trade regulations
 

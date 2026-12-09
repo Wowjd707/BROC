@@ -187,7 +187,16 @@ describe('txProblems', () => {
     const p = txProblems({ ...ok, kind: 'surrender', price_eur: null, quantity: 20 }, [tx({ quantity: 10, transaction_date: '2027-02-15' })]);
     expect(p[0]).toMatch(/Only 10 certificates/);
   });
-  it('refuses repurchasing 2026 certificates after 2027 (Art. 23(2a))', () => {
+  it('refuses editing a purchase down below what is later surrendered', () => {
+    const surrendered = tx({ kind: 'surrender', quantity: 80, transaction_date: '2027-09-20', price_eur: null });
+    const others = [surrendered];   // the purchase being edited is left out, as the form does
+    expect(txProblems({ ...ok, quantity: 100, transaction_date: '2027-02-15' }, others)).toEqual([]);
+    expect(txProblems({ ...ok, quantity: 50, transaction_date: '2027-02-15' }, others)[0]).toMatch(/fewer certificates than are surrendered.*2027-09-20/);
+    // Moving it after the surrender does the same.
+    expect(txProblems({ ...ok, quantity: 100, transaction_date: '2027-09-25' }, others)[0]).toMatch(/2027-09-20/);
+  });
+
+    it('refuses repurchasing 2026 certificates after 2027 (Art. 23(2a))', () => {
     const p = txProblems({ ...ok, kind: 'repurchase', price_eur: null, quantity: 5, transaction_date: '2028-02-01' },
       [tx({ quantity: 10, transaction_date: '2027-02-15' })]);
     expect(p.join(' ')).toMatch(/only be repurchased in 2027/);

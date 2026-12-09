@@ -39,11 +39,13 @@ interface Props {
   declarations: DeclarationRow[];
   transactions: CertificateTx[];
   holdingChecks: HoldingCheckRow[];
+  /** Certificates are a later migration (054): failing to load them blanks only their tab. */
+  certificatesError?: string | null;
   role: string;
   loadError: string | null;
 }
 
-export function CbamDashboard({ org, products, rules, suppliers, values, imports, declarations, transactions, holdingChecks, role, loadError }: Props) {
+export function CbamDashboard({ org, products, rules, suppliers, values, imports, declarations, transactions, holdingChecks, certificatesError, role, loadError }: Props) {
   const router = useRouter();
   const canEdit = role === 'admin' || role === 'editor';
   const isAdmin = role === 'admin';
@@ -208,8 +210,15 @@ export function CbamDashboard({ org, products, rules, suppliers, values, imports
         </TabsContent>
 
         <TabsContent value="certificates" className="mt-4">
-          <CertificatesPanel year={year} imports={imports} decl={decl} transactions={transactions} holdingChecks={holdingChecks}
-            canEdit={canEdit} isAdmin={isAdmin} onChanged={refresh} />
+          {certificatesError ? (
+            <p className="text-sm text-amber-800 rounded-md bg-amber-50 border border-amber-100 px-3 py-2 max-w-3xl">
+              Certificates could not be loaded: {certificatesError}. This usually means migration 054 has not been applied;
+              run it, then reload.
+            </p>
+          ) : (
+            <CertificatesPanel year={year} imports={imports} decl={decl} transactions={transactions} holdingChecks={holdingChecks}
+              canEdit={canEdit} isAdmin={isAdmin} onChanged={refresh} />
+          )}
         </TabsContent>
       </Tabs>
 

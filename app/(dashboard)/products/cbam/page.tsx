@@ -31,7 +31,7 @@ export default async function CbamPage() {
     loadCbamCertificates(supabase),
   ]);
 
-  const loadError = org.error ?? cbam.error ?? certificates.error ?? [products, rules, suppliers, values].find((r) => r.error)?.error?.message ?? null;
+  const loadError = org.error ?? cbam.error ?? [products, rules, suppliers, values].find((r) => r.error)?.error?.message ?? null;
 
   return (
     <CbamDashboard
@@ -44,6 +44,7 @@ export default async function CbamPage() {
       declarations={cbam.data.declarations}
       transactions={certificates.data.transactions}
       holdingChecks={certificates.data.checks}
+      certificatesError={certificates.error}
       role={profile.role}
       loadError={loadError}
     />

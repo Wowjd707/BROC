@@ -99,6 +99,12 @@ describe('registry holding figures', () => {
   });
 });
 
+it('describes the certificates on the capability map', async () => {
+  await h.asServiceRole();
+  const r = await h.db.query<{ d: string }>(`SELECT description AS d FROM regulatory_capabilities WHERE item_code = 'CBAM' AND capability_key = 'cbam_calculator'`);
+  expect(r.rows[0].d).toMatch(/quarterly 50% holding check/);
+});
+
 it('can be applied twice', async () => {
   await h.asServiceRole();
   const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '054_cbam_certificates.sql'), 'utf8');

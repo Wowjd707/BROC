@@ -115,7 +115,8 @@ export function CertificatesPanel({ year, imports, decl, transactions, holdingCh
       {pos.toBuyCostEur == null && pos.toBuy > 0 && year === 2026 && (
         <p className="text-xs text-gray-500">Record the four 2026 quarterly prices on the Declaration tab for a cost estimate.</p>
       )}
-      {pos.excess > 0 && (
+      {/* Mid-year, buying ahead of imports still to come is not surplus. */}
+      {pos.excess > 0 && (now > `${year}-12-31` || pos.surrendered > 0) && (
         <p className="text-sm text-amber-800 rounded-md bg-amber-50 border border-amber-100 px-3 py-2 flex gap-2 max-w-3xl">
           <AlertTriangle size={15} className="shrink-0 mt-0.5" />
           {t(pos.excess)} certificate{pos.excess === 1 ? ' is' : 's are'} held beyond what is left to surrender for {year}.
@@ -333,6 +334,7 @@ function RegistryForm({ check, year, isAdmin, onCancel, onSaved }: {
   const [source, setSource] = useState(check.registry?.source ?? '');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
 
   async function save() {
     const n = num(required);
@@ -349,6 +351,7 @@ function RegistryForm({ check, year, isAdmin, onCancel, onSaved }: {
   }
 
   async function remove() {
+    setConfirmRemove(false);
     const { data, error: err } = await supabase.from('cbam_holding_checks').delete().eq('id', check.registry!.id).select('id');
     if (err || !data?.length) setError(err?.message ?? 'Not removed. Only an admin can remove a registry figure.'); else onSaved();
   }
@@ -358,7 +361,7 @@ function RegistryForm({ check, year, isAdmin, onCancel, onSaved }: {
       title={`Registry figure · Q${check.quarter} ${year}`}
       subtitle={`Certificates required on the account at ${check.end}`}
       footer={<>
-        {check.registry && isAdmin && <Button variant="ghost" className="mr-auto text-gray-500" onClick={remove}>Remove</Button>}
+        {check.registry && isAdmin && <Button variant="ghost" className="mr-auto text-gray-500" onClick={() => setConfirmRemove(true)}>Remove</Button>}
         <Button variant="outline" onClick={onCancel}>Cancel</Button>
         <Button onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
       </>}
@@ -372,6 +375,14 @@ function RegistryForm({ check, year, isAdmin, onCancel, onSaved }: {
         <div className="sm:col-span-2"><Label required>Source</Label><Input value={source} onChange={(e) => setSource(e.target.value)} placeholder="CBAM registry, account overview, and date" /></div>
       </div>
       {error && <p className="text-sm text-red-600">{error}</p>}
+      <ConfirmDialog
+        open={confirmRemove}
+        onOpenChange={setConfirmRemove}
+        title="Remove the registry figure?"
+        description={`Q${check.quarter} goes back to BROC's estimate of ${t(check.estimate)}. The audit trail keeps a record of the figure.`}
+        confirmLabel="Remove"
+        onConfirm={remove}
+      />
     </DrawerShell>
   );
 }

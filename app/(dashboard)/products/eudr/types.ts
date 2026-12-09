@@ -27,7 +27,15 @@ export interface Shipment {
 export interface Link { shipment_id: string; plot_id: string }
 export interface ValueRow { id: string; product_id: string; field_key: string; value: string; recorded_at: string }
 
-export const today = () => new Date().toISOString().slice(0, 10);
+/**
+ * Today's date where the user is, as YYYY-MM-DD. toISOString() gives the UTC
+ * date, which in the Americas turns over in the evening: a deadline or a
+ * quarter end looked passed hours early.
+ */
+export const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
 /** The HS code a statement should carry: the product's HS code, else the first six digits of its CN or HTS code. */
 export function hsFor(p: ProductRow | undefined): string | null {

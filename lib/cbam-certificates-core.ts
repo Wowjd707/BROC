@@ -237,6 +237,15 @@ export function txProblems(t: TxDraft, others: CertificateTx[]): string[] {
     const held = heldOn(others, t.emissions_year, t.transaction_date);
     if (t.quantity > held) out.push(`Only ${held} certificate${held === 1 ? '' : 's'} for ${t.emissions_year} are recorded as held on that date.`);
   }
+  // A purchase edited down (or dated later) can leave a later surrender
+  // covering more than was bought: the running balance must never go below zero.
+  if (out.length === 0) {
+    const draftTx: CertificateTx = { id: '__draft__', registry_reference: null, notes: null, ...t };
+    const all = [...others, draftTx].filter((x) => x.emissions_year === t.emissions_year);
+    const dates = [...new Set(all.map((x) => x.transaction_date))].sort();
+    const negative = dates.find((d) => heldOn(all, t.emissions_year, d) < 0);
+    if (negative) out.push(`That leaves fewer certificates than are surrendered, repurchased or cancelled by ${negative}. Check the later records for ${t.emissions_year}.`);
+  }
   if (t.kind === 'repurchase' && t.emissions_year === 2026 && !t.transaction_date.startsWith('2027')) {
     out.push('Certificates bought for 2026 can only be repurchased in 2027 (Art. 23(2a)).');
   }
