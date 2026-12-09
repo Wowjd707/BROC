@@ -69,6 +69,7 @@ order**, paste the whole file and run it. Do not skip any, and do not reorder.
                                        052_co2e_written_by_server_only.sql
                                        053_policy_fixes_from_review.sql
                                        054_cbam_certificates.sql
+                                       055_eudr_tracker_refresh.sql
 ```
 
 There is no 034; the numbering gap is intentional.
@@ -79,7 +80,7 @@ There is no 034; the numbering gap is intentional.
 columns, so a second run fails or does damage. If one of them errors halfway,
 do not re-run it — go to *If something fails* below.
 
-**008–054 are re-runnable, with one exception.** They use `IF NOT EXISTS`,
+**008–055 are re-runnable, with one exception.** They use `IF NOT EXISTS`,
 `DROP … IF EXISTS` and `ON CONFLICT`, so re-running one is safe and is the
 correct fix for a script that half-applied. This has been verified, not just
 intended — see *What has actually been verified* below.
@@ -206,7 +207,7 @@ Migration 041 has so far been verified only in the in-process Postgres below:
 it applies after 040, re-applies without changing anything, and its
 launch-date trigger behaves as documented (`tests/survey-reminders.test.ts`).
 It has not yet been run on a standalone PostgreSQL server. The same is true of
-042 (`tests/evidence-checks.test.ts`), 043–044 (`tests/products-compliance.test.ts`) 045 (`tests/eudr.test.ts`) 046 (`tests/cbam.test.ts`), 047 (`tests/ppwr.test.ts`) 048–049 (`tests/pfas.test.ts`) 050 (`tests/cbam.test.ts`, `tests/ppwr.test.ts`) 051 (`tests/period-close.test.ts`) 052 (`tests/co2e-server-only.test.ts`), 053 (`tests/policy-fixes-053.test.ts`) and 054 (`tests/cbam-certificates.test.ts`). `tests/verify-install.test.ts` runs
+042 (`tests/evidence-checks.test.ts`), 043–044 (`tests/products-compliance.test.ts`) 045 (`tests/eudr.test.ts`) 046 (`tests/cbam.test.ts`), 047 (`tests/ppwr.test.ts`) 048–049 (`tests/pfas.test.ts`) 050 (`tests/cbam.test.ts`, `tests/ppwr.test.ts`) 051 (`tests/period-close.test.ts`) 052 (`tests/co2e-server-only.test.ts`), 053 (`tests/policy-fixes-053.test.ts`), 054 (`tests/cbam-certificates.test.ts`) and 055 (`tests/eudr-tracker-055.test.ts`). `tests/verify-install.test.ts` runs
 `verify_install.sql` against the clean install and requires every check to pass.
 
 `supabase/pg_harness.sql` stands in for the Supabase platform objects the
@@ -214,7 +215,7 @@ migrations touch — `auth.uid()`, `auth.users`, `storage.buckets`,
 `storage.objects`, and the `anon` / `authenticated` / `service_role` roles — so
 you can reproduce that verification on any machine without a Supabase account.
 
-`npm test` also applies 001–054 to an empty in-process Postgres (PGlite) on
+`npm test` also applies 001–055 to an empty in-process Postgres (PGlite) on
 every run and exercises the RLS policies against it: tenancy, practice mode,
 deactivation, the audit trail and evidence record types (`tests/*.test.ts`).
 

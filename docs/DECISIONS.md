@@ -9,14 +9,14 @@ hole.
 
 ## Migration status
 
-Migrations **001–054** are in `supabase/migrations/` (there is no 034). Apply in
+Migrations **001–055** are in `supabase/migrations/` (there is no 034). Apply in
 order. `docs/INSTALL.md` is the step-by-step; `supabase/verify_install.sql`
 proves the result.
 
 | Range | Re-runnable? |
 | --- | --- |
 | 001–007 | **No** — apply once on a fresh database. 006 renames and drops columns. |
-| 008–054 | **Yes**, except 024 once 033 is applied (033 re-categorised the tracker; see INSTALL.md). Verified on PostgreSQL 17.5: 001–037 apply clean and 008–037 re-apply with only that exception failing. Verified on PostgreSQL 16.15: 001–040 apply clean, 038–040 re-apply, and all 33 checks in `verify_install.sql` pass. 041 is verified in PGlite only (applies, re-applies, trigger behaviour); check 34 covers it. Check 35 (added after a live database was found without 036) covers 036. 042–054 are verified in PGlite only (RLS, append-only behaviour, re-apply, for 045 the freeze on filed statements, for 046 the lock on a declared year, for 047 the lock on a reported country-year, for 048 the rule that an answer needs evidence, for 049 that a re-run never overwrites a reviewed tracker entry, for 050 that an editor cannot reopen a submitted return, for 051 the year lock, its edges and its history, for 052 that a signed-in session cannot write an entry, for 053 the cross-organization refusals, the metric delete and the import commit claim, and for 054 the certificate record's tenancy and dates); checks 36–48 cover them. `tests/verify-install.test.ts` now runs every check against a clean install. |
+| 008–055 | **Yes**, except 024 once 033 is applied (033 re-categorised the tracker; see INSTALL.md). Verified on PostgreSQL 17.5: 001–037 apply clean and 008–037 re-apply with only that exception failing. Verified on PostgreSQL 16.15: 001–040 apply clean, 038–040 re-apply, and all 33 checks in `verify_install.sql` pass. 041 is verified in PGlite only (applies, re-applies, trigger behaviour); check 34 covers it. Check 35 (added after a live database was found without 036) covers 036. 042–055 are verified in PGlite only (RLS, append-only behaviour, re-apply, for 045 the freeze on filed statements, for 046 the lock on a declared year, for 047 the lock on a reported country-year, for 048 the rule that an answer needs evidence, for 049 that a re-run never overwrites a reviewed tracker entry, for 050 that an editor cannot reopen a submitted return, for 051 the year lock, its edges and its history, for 052 that a signed-in session cannot write an entry, for 053 the cross-organization refusals, the metric delete and the import commit claim, for 054 the certificate record's tenancy and dates, and for 055 that a reviewed tracker entry is left alone); checks 36–48 cover 042–054. `tests/verify-install.test.ts` now runs every check against a clean install. |
 
 018 is the one migration that can legitimately refuse to apply: it adds a
 uniqueness guarantee, so a database already holding ambiguous duplicate factor

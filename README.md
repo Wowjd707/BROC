@@ -136,6 +136,7 @@ see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 | [`docs/INSTALL.md`](docs/INSTALL.md) | Clean install from an empty database, step by step, and what has been verified. |
 | [`docs/DEPLOY.md`](docs/DEPLOY.md) | Deploying for real — managed Supabase, a single VM, or an existing Postgres. |
 | [`docs/CUSTOMISING.md`](docs/CUSTOMISING.md) | Adjusting it to your organization: what is data and what is code, with a worked example. |
+| [`docs/YEAR_END.md`](docs/YEAR_END.md) | Finishing a year's figures and closing the reporting year, step by step, with a checklist. |
 | [`CLAUDE.md`](CLAUDE.md) | The rulebook for an AI assistant (or a person) changing the code. |
 | [`.claude/skills/`](.claude/skills/) | Step-by-step skills that teach an AI assistant how to make common changes safely. |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | The **design decisions** that must not be silently reversed, migration status, and environment notes. |
@@ -223,7 +224,9 @@ see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 - **CBAM imports and annual declaration** — each import of a CBAM good with its
   embedded emissions and their source, the 50-tonne threshold for the year,
-  and the declaration pack per CN code with the certificates to surrender.
+  the declaration pack per CN code with the certificates to surrender, and the
+  certificates bought, held and surrendered, with the deadlines and, from 2027,
+  the quarter-end 50% holding check.
 
 - **PPWR packaging and EPR** — each part's packaging by material and function,
   with the evidence for the substance limits, and the units placed per country
@@ -303,7 +306,7 @@ cp .env.example .env.local
 
 ### 3. Apply the database schema
 
-Run the numbered migrations in `supabase/migrations/` (**001–054**) in order.
+Run the numbered migrations in `supabase/migrations/` (**001–055**) in order.
 Either with the Supabase CLI:
 
 ```bash
@@ -448,7 +451,7 @@ lib/                     business logic + Supabase clients (~53 modules)
   supabase/              client/server/service clients + generated types
   *-core.ts              pure, I/O-free logic with paired *-core.test.ts
 supabase/
-  migrations/            001–054, numbered SQL (source of truth for schema)
+  migrations/            001–055, numbered SQL (source of truth for schema)
   seed.sql               standalone demo org
   seed_demo.sql          demo data for your existing org (recommended)
 deploy/                  Dockerfile, compose, migration runner, preflight

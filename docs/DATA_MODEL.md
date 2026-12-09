@@ -861,6 +861,7 @@ date it was last verified.
 | 052 | Only the calculation writes an entry: signed-in sessions can no longer insert or update `emission_entries`, `ehs_entries` or `scope3_entries`; `deleted_by`; audit attribution for server writes. Fixes delete on the data entry screen, which 002's UPDATE policies had always refused |
 | 053 | Fixes from the December review: `cbam_supplier_factors` UPDATE gets a `WITH CHECK` and may not name another organization's supplier; `delete_business_metric_value()` (a business metric figure could not be deleted before); `import_batches.commit_started_at`, so a batch is committed once |
 | 054 | CBAM certificates: `cbam_certificate_transactions` (bought, surrendered, repurchased, cancelled, per emissions year) and `cbam_holding_checks` (the registry's quarter-end figure); capability map description |
+| 055 | EUDR tracker entry rewritten from the texts as of 8 December 2026 (Delegated Regulation (EU) 2026/2102 in force), only where it still holds the 024 seed wording; feed entry for the amendment |
 
 ## Applying migrations
 
