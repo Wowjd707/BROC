@@ -7,3 +7,6 @@
 *.ico binary
 *.woff binary
 *.woff2 binary
+
+# Generated from supabase/migrations by `npm run build:install-sql`: collapsed in GitHub diffs.
+supabase/install.sql linguist-generated=true

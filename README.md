@@ -7,6 +7,13 @@ so the budget goes to reduction projects, not platform subscriptions.
 Free and open source (Apache-2.0). No licence fee, no per-seat pricing, no
 vendor holding your data.
 
+**Up and running in about 20 minutes:** create a free Supabase project, paste
+[`supabase/install.sql`](supabase/install.sql) into its SQL editor, then deploy
+the app with the button below and give it your Supabase keys.
+[`docs/INSTALL.md`](docs/INSTALL.md) walks through each step.
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FWowjd707%2FBROC&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY&envDescription=Your%20Supabase%20project%27s%20URL%2C%20anon%20key%20and%20service_role%20key%3A%20Project%20settings%2C%20API.&envLink=https%3A%2F%2Fgithub.com%2FWowjd707%2FBROC%2Fblob%2Fmain%2Fdocs%2FINSTALL.md%23step-3--configure-and-run-the-application)
+
 ![The BROC dashboard: upcoming regulatory deadlines, then Scope 1 + 2, Scope 1 by source category, Scope 2 location- and market-based, and Scope 3](docs/screenshots/dashboard.png)
 
 ## Who it's for
@@ -306,8 +313,15 @@ cp .env.example .env.local
 
 ### 3. Apply the database schema
 
-Run the numbered migrations in `supabase/migrations/` (**001–055**) in order.
-Either with the Supabase CLI:
+On a new, empty Supabase project, the quickest way is one paste: open the SQL
+editor, paste the whole of `supabase/install.sql`, and run it. It holds every
+migration (**001–055**) in order, runs as one transaction, refuses to run on a
+database that already has BROC, and records what it applied so later upgrades
+know where you are.
+
+To upgrade an existing database, or if you prefer the command line, run the
+numbered migrations in `supabase/migrations/` in order instead. Either with the
+Supabase CLI:
 
 ```bash
 supabase db push          # applies migrations
@@ -388,6 +402,7 @@ npm run dev      # dev server on http://localhost:3000
 | `npm test` | Run the unit test suite (Vitest) |
 | `npm run test:watch` | Vitest in watch mode |
 | `npm run types -- --project-id <ref>` | Regenerate `lib/supabase/types.ts` safely — see below |
+| `npm run build:install-sql` | Rebuild `supabase/install.sql` from the migrations. Run it after adding or changing one; `npm test` fails until you do |
 
 ### Regenerating the database types
 
@@ -452,6 +467,7 @@ lib/                     business logic + Supabase clients (~53 modules)
   *-core.ts              pure, I/O-free logic with paired *-core.test.ts
 supabase/
   migrations/            001–055, numbered SQL (source of truth for schema)
+  install.sql            all migrations as one file, for an empty database (generated)
   seed.sql               standalone demo org
   seed_demo.sql          demo data for your existing org (recommended)
 deploy/                  Dockerfile, compose, migration runner, preflight

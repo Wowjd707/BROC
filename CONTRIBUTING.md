@@ -40,6 +40,10 @@ npm test
 npx tsc --noEmit
 ```
 
+**A new migration** also needs `npm run build:install-sql`, which rebuilds the
+one-paste `supabase/install.sql`. `npm test` fails until you run it. The
+checklist in `.claude/skills/broc-migration/SKILL.md` has the rest.
+
 ## Traps worth knowing before you start
 
 These have each caused a real wrong number in this codebase.

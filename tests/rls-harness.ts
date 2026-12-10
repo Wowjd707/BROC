@@ -36,7 +36,12 @@ export interface Harness {
   asServiceRole(): Promise<void>;
 }
 
-export async function bootDatabase(): Promise<Harness> {
+/**
+ * fromInstallFile: build the database from supabase/install.sql in one go,
+ * as a fresh install pasted into the SQL editor would, instead of applying
+ * the migrations one by one (tests/install-sql.test.ts compares the two).
+ */
+export async function bootDatabase(opts: { fromInstallFile?: boolean } = {}): Promise<Harness> {
   const db = await PGlite.create({ extensions: { pgcrypto } });
 
   await db.exec(`
@@ -64,7 +69,10 @@ export async function bootDatabase(): Promise<Harness> {
       LANGUAGE sql IMMUTABLE AS $fn$ SELECT string_to_array(name, '/') $fn$;
   `);
 
-  const files = fs.readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();
+  const files = opts.fromInstallFile ? [] : fs.readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();
+  if (opts.fromInstallFile) {
+    await db.exec(fs.readFileSync(path.join(MIGRATIONS, '..', 'install.sql'), 'utf8'));
+  }
   for (const file of files) {
     const sql = fs.readFileSync(path.join(MIGRATIONS, file), 'utf8');
     try {

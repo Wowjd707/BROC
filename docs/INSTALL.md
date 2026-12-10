@@ -4,7 +4,7 @@ This is the whole install. Follow it top to bottom and you end with a working
 database and a report that tells you so. It assumes no prior knowledge of the
 project and needs nothing beyond this document.
 
-Budget about 30 minutes.
+Budget about 20 minutes with the one-paste install (Step 1, A).
 
 ---
 
@@ -17,15 +17,42 @@ Budget about 30 minutes.
 | Node.js 20+ and npm | For the application itself. |
 | Access to the SQL editor | Or `psql` against the database. Both work; the SQL editor is the assumed path. |
 
-You do **not** need the Supabase CLI. Migrations are applied by hand, which is
-deliberate — see *Why there is no migration tool* at the end.
+You do **not** need the Supabase CLI. The schema is plain SQL you apply
+yourself — see *Why there is no migration tool* at the end.
 
 ---
 
-## Step 1 — Apply the migrations, in order
+## Step 1 — Create the database
 
-Open the SQL editor. For each file in `supabase/migrations/`, in **numeric
-order**, paste the whole file and run it. Do not skip any, and do not reorder.
+Pick one of three ways. All three end in the same database.
+
+### A. One paste (recommended for a new, empty project)
+
+Open the SQL editor, paste the whole of **`supabase/install.sql`**, and run it.
+
+It contains every migration below, in order, and runs as a single
+transaction: if anything fails, nothing is kept, and you can fix the cause and
+run it again. It refuses to run on a database that already has BROC in it, so
+pasting it twice cannot do damage. It also records each migration in
+`public.schema_migrations`, so later upgrades know where you are.
+
+The file is about 500 KB. If the SQL editor will not take it in one go, use B.
+
+### B. The runner, with `psql`
+
+```bash
+DATABASE_URL='postgresql://...' ./deploy/migrate.sh --dry-run   # what would run
+DATABASE_URL='postgresql://...' ./deploy/migrate.sh             # apply, then verify
+```
+
+It applies each migration not yet recorded in `public.schema_migrations`, each
+in its own transaction, then runs Step 2 for you. `docs/DEPLOY.md` has the
+details.
+
+### C. One file at a time
+
+For each file in `supabase/migrations/`, in **numeric order**, paste the whole
+file into the SQL editor and run it. Do not skip any, and do not reorder.
 
 ```
 001_initial_schema.sql                 013_reference_table_rls.sql
@@ -80,6 +107,9 @@ There is no 034; the numbering gap is intentional.
 columns, so a second run fails or does damage. If one of them errors halfway,
 do not re-run it — go to *If something fails* below.
 
+These rules apply to C. A and B take care of them for you: A only ever runs
+on an empty database, and B never runs a recorded migration twice.
+
 **008–055 are re-runnable, with one exception.** They use `IF NOT EXISTS`,
 `DROP … IF EXISTS` and `ON CONFLICT`, so re-running one is safe and is the
 correct fix for a script that half-applied. This has been verified, not just
@@ -102,7 +132,7 @@ It is not an error. Only `ERROR` matters.
 Run `supabase/verify_install.sql` in the SQL editor.
 
 It is read-only and safe to run at any time. You get one row per check, failures
-first. **All thirty must read PASS before you go any further.** Each failure
+first. **Every one (48 today) must read PASS before you go any further.** Each failure
 names the migration to re-apply.
 
 The checks worth understanding:
@@ -123,6 +153,13 @@ The checks worth understanding:
 ---
 
 ## Step 3 — Configure and run the application
+
+**On Vercel, without installing anything locally:** the **Deploy with Vercel**
+button in the README copies the repository into your GitHub account and asks
+for the three Supabase values below. After the first deploy, add the optional
+settings under Project settings → Environment Variables and redeploy.
+
+**On your own machine or server:**
 
 ```bash
 cp .env.example .env.local         # then fill in the values below
@@ -164,6 +201,32 @@ unrelated organizations — see `SECURITY.md` for what that exposes.
 
 If a number appears in that report and traces back to your entry, the install is
 good. That is the acceptance test.
+
+---
+
+## Upgrading an existing install
+
+New versions of BROC add migrations; they are never folded into old ones.
+Apply only the ones newer than your last.
+
+**Where you are.** If you installed with A or B, run:
+
+```sql
+SELECT version FROM public.schema_migrations ORDER BY version DESC LIMIT 1;
+```
+
+If you installed with C, the newest migration file you ran is where you are,
+and `verify_install.sql` names the migration to re-apply for any check that
+fails.
+
+**Applying the newer ones.** Either run `deploy/migrate.sh` (B), which skips
+everything already recorded, or paste each newer file into the SQL editor in
+order. A file pasted by hand is not recorded; if you later switch to the
+runner it applies that file again, which is harmless, because every migration
+from 008 on is re-runnable. Never paste `install.sql` into an existing install:
+it refuses, by design.
+
+Then run `verify_install.sql` again.
 
 ---
 
@@ -215,6 +278,12 @@ migrations touch — `auth.uid()`, `auth.users`, `storage.buckets`,
 `storage.objects`, and the `anon` / `authenticated` / `service_role` roles — so
 you can reproduce that verification on any machine without a Supabase account.
 
+`tests/install-sql.test.ts` builds a second database from `install.sql` alone
+and requires it to match the one the migrations build file by file: every
+table, column, constraint, index, policy, function, trigger and seeded
+reference row, with every `verify_install.sql` check passing. It also fails if
+`install.sql` is older than the migrations.
+
 `npm test` also applies 001–055 to an empty in-process Postgres (PGlite) on
 every run and exercises the RLS policies against it: tenancy, practice mode,
 deactivation, the audit trail and evidence record types (`tests/*.test.ts`).
@@ -229,14 +298,18 @@ bucket policies, real JWTs, the invite email flow and SSO. Run section 7 of
 
 ## Why there is no migration tool
 
-You apply these by hand, and there is no bookkeeping table tracking which have
-run. That is a choice, not an omission.
+There is no tool between you and your schema: every migration is a plain SQL
+file you can read, paste and run yourself. `deploy/migrate.sh` and
+`install.sql` keep a ledger (`public.schema_migrations`) so an upgrade knows
+what is already applied, but nothing depends on it: delete the table and the
+application runs exactly the same.
 
-You own this database. A migration runner would put a tool between you and your
-own schema, and when it disagreed with reality you would be debugging the tool
-instead of the database. Every migration from 008 on is written so that running
-it again is safe, which is the property a bookkeeping table would have been
-protecting — obtained here without the tool.
+That is deliberate. You own this database. A migration framework would put its
+own state and conventions between you and the schema, and when it disagreed
+with reality you would be debugging the tool instead of the database. Every
+migration from 008 on is written so that running it again is safe, which is
+the property a framework's bookkeeping would have been protecting, obtained
+here without the framework.
 
-The cost is that you must apply them in order and know where you are. This
-document and `verify_install.sql` are how you know.
+The cost is that you need to know where you are. The ledger, this document and
+`verify_install.sql` are how you know.
