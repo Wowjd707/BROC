@@ -144,8 +144,6 @@ section.band .intro { display: grid; gap: 18px; margin-bottom: 44px; }
 .feature .copy p { color: var(--muted); }
 .shot { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 6px; }
 .shot img { border-radius: 2px; }
-/* A dialog screenshot is tall and narrow: at full column width it would dwarf the page. */
-.shot.narrow { max-width: 520px; }
 @media (max-width: 860px) {
   .feature { grid-template-columns: 1fr; gap: 22px; }
 }
