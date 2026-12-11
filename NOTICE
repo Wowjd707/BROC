@@ -30,6 +30,13 @@ deploying organization from sources it is licensed to use. Some public factor
 sets (DEFRA, EPA, IEA and others) carry their own terms, and those terms travel
 with the data, not with this software.
 
+One factor pack is included, in factor-packs/defra-2026/:
+
+  Contains public sector information licensed under the Open Government
+  Licence v3.0. UK Government GHG Conversion Factors for Company Reporting,
+  2026, Department for Energy Security and Net Zero. Modified: factors
+  published per kWh (gross CV) are restated per MMBtu.
+
 Typeface
 
 The Geist and Geist Mono typefaces are bundled through the `geist` npm package

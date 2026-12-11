@@ -1,23 +1,83 @@
 {
-  "_comment": "TEMPLATE. Run `../build.py inspect <downloaded file>` first and correct every sheet and column name below — DEFRA rearranges this workbook annually and the names here are a starting guess, not a fact.",
-  "source_file": "ghg-conversion-factors-2026.xlsx",
-  "source_url": "https://www.gov.uk/government/collections/government-conversion-factors-for-company-reporting",
-  "retrieved": "TODO",
-  "factor_source": "DEFRA 2026 GHG Conversion Factors for Company Reporting",
+  "_comment": "Built from the revised flat file (version 1.2, July 2026). Each key_map entry must match exactly one row or the build stops; see ATTRIBUTION.md for why each fuel maps where it does and which DEFRA fuels are deliberately left out.",
+  "source_file": "ghg-conversion-factors-2026-flat-format-revised.xlsx",
+  "source_url": "https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2026",
+  "retrieved": "2026-12-10",
+  "factor_source": "UK Government GHG Conversion Factors for Company Reporting 2026 (DESNZ), flat file v1.2",
   "data_year": 2026,
   "effective_from": "2026-01-01",
   "effective_to": null,
   "groups": [
     {
       "category": "scope1",
-      "sheet": "TODO — from inspect",
-      "header_row": 1,
-      "key_column": "TODO",
-      "label_column": "TODO",
-      "value_column": "TODO",
+      "sheet": "Factors by Category",
+      "header_row": 6,
+      "key_column": "Level 3",
+      "label_column": "Level 3",
+      "value_column": "GHG Conversion Factor 2026",
+      "filters": {
+        "Scope": "Scope 1",
+        "Level 1": "Fuels",
+        "UOM": "kWh (Gross CV)",
+        "GHG/Unit": "kg CO2e"
+      },
+      "key_map": {
+        "Natural gas": "natural_gas",
+        "LPG": "lpg",
+        "Propane": "propane",
+        "Burning oil": "kerosene",
+        "Gas oil": "fuel_oil_no2",
+        "Fuel oil": "fuel_oil_no6",
+        "Diesel (average biofuel blend)": "diesel",
+        "Petrol (average biofuel blend)": "gasoline"
+      },
       "source_unit": "kwh",
-      "factor_source": "DEFRA 2026 GHG Conversion Factors, fuels table (gross CV)",
-      "note": "Gross CV (HHV) basis, to match the EPA factors already loaded"
+      "factor_source": "DESNZ 2026 GHG Conversion Factors, Fuels, kWh (Gross CV), kg CO2e",
+      "note": "DESNZ 2026, gross CV (HHV) basis to match the EPA factors; published per kWh, converted to per MMBtu at 3,412.142 Btu/kWh"
+    },
+    {
+      "category": "scope2_location",
+      "per_site": true,
+      "sheet": "Factors by Category",
+      "header_row": 6,
+      "key_column": "Level 3",
+      "label_column": "Level 3",
+      "value_column": "GHG Conversion Factor 2026",
+      "filters": {
+        "Scope": "Scope 2",
+        "Level 1": "UK electricity",
+        "Level 2": "Electricity generated",
+        "UOM": "kWh",
+        "GHG/Unit": "kg CO2e"
+      },
+      "key_map": {
+        "Electricity: UK": "uk_grid"
+      },
+      "source_unit": "kwh",
+      "factor_source": "DESNZ 2026 GHG Conversion Factors, UK electricity, Electricity generated, kg CO2e/kWh",
+      "note": "UK grid average, location-based; excludes transmission and distribution losses (Scope 3)"
+    },
+    {
+      "category": "scope2_heat",
+      "per_site": true,
+      "sheet": "Factors by Category",
+      "header_row": 6,
+      "key_column": "Level 3",
+      "label_column": "Level 3",
+      "value_column": "GHG Conversion Factor 2026",
+      "filters": {
+        "Scope": "Scope 2",
+        "Level 1": "Heat and steam",
+        "Level 2": "Heat and steam",
+        "UOM": "kWh",
+        "GHG/Unit": "kg CO2e"
+      },
+      "key_map": {
+        "District heat and steam": "uk_district_heat"
+      },
+      "source_unit": "kwh",
+      "factor_source": "DESNZ 2026 GHG Conversion Factors, Heat and steam, District heat and steam, kg CO2e/kWh",
+      "note": "UK average for purchased heat and steam; replace with the supplier's own factor where you have one"
     }
   ]
 }

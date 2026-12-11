@@ -53,6 +53,38 @@ pip install openpyxl
 
 Then load it at `/data/factors` → Import.
 
+### Long ("flat") files
+
+Some publishers ship one row per factor, described by several columns, rather
+than one table per fuel. DESNZ's flat file is like this. A group then narrows
+the rows with `filters` (column → exact value) and names each wanted row with
+`key_map` (publisher's name → BROC key). Every `key_map` entry must match
+exactly one row, or the build stops: a renamed fuel next year fails loudly
+instead of silently dropping out, and a filter loose enough to let two rows
+through fails instead of picking one. `defra-2026/mapping.json` is the worked
+example.
+
+### Per-site factors
+
+BROC keys grid and heat factors by site, not by country, so a group marked
+`"per_site": true` is written once per site you name:
+
+```bash
+./build.py build defra-2026/mapping.json --sites "London HQ,Leeds Plant"
+```
+
+The names must match your sites in BROC exactly. Without `--sites` those groups
+are skipped, with a message.
+
+### Checking against a second copy
+
+`test_build.py` covers the build logic with a made-up workbook. For the real
+numbers, the strongest check available is a second publication of the same
+data in a different layout: DESNZ publishes the full set (one sheet per
+category, fuels down the side) alongside the flat file. Every row of the
+shipped DEFRA pack was compared with the full set before it was committed; see
+`defra-2026/ATTRIBUTION.md`.
+
 ## What verify.py catches that the importer cannot
 
 The importer validates structure. The verifier validates plausibility:

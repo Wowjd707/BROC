@@ -67,3 +67,7 @@ regulatory-packs/**/scrub.local.json
 # Claude Code local session state. The skills under .claude/skills/ are part of
 # the project and are tracked; this file is per-machine permission state.
 .claude/settings.local.json
+
+# Publisher spreadsheets a factor pack is built from. OGL permits sharing them,
+# but they are large, and the pack records the URL and retrieval date instead.
+factor-packs/**/*.xlsx

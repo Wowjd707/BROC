@@ -18,13 +18,30 @@ first time a sheet moves, and a wrong emission factor that parses cleanly is the
 worst failure this project has. A mapping is re-checked by a human each year,
 lives in the pack next to the data, and is diffable against last year's.
 
+Long ("flat") publications, where every factor is one row described by
+several columns (DEFRA's flat file: Scope, Level 1-4, UOM, GHG/Unit), are read
+with per-group `filters` and an explicit `key_map` from the publisher's names to
+BROC's keys. Every key_map entry must match exactly one row: a fuel the
+publisher renamed, or a filter that lets two rows through, stops the build
+rather than emitting the wrong number.
+
+Grid factors are keyed by site in BROC, so a group with "per_site": true is
+written once per site named on the command line:
+
+    ./build.py build defra-2026/mapping.json --sites "London HQ,Leeds Plant"
+
 Requires openpyxl for .xlsx:  pip install openpyxl
 """
 from __future__ import annotations
 import argparse, csv, json, sys
 from pathlib import Path
 
-CATEGORY_UNIT = {'scope1': 'MMBtu', 'scope2_location': 'kWh', 'refrigerant': 'kg'}
+CATEGORY_UNIT = {
+    'scope1': 'MMBtu',
+    'scope2_location': 'kWh', 'scope2_residual': 'kWh', 'scope2_heat': 'kWh',
+    'refrigerant': 'kg',
+}
+PER_KWH = ('scope2_location', 'scope2_residual', 'scope2_heat')
 
 COLUMNS = ['factor_category', 'factor_key', 'label', 'co2e_factor', 'unit',
            'factor_source', 'data_year', 'effective_from', 'effective_to', 'notes']
@@ -81,7 +98,7 @@ def convert(value: float, category: str, source_unit: str, energy_content: float
         # A GWP is dimensionless (kg CO2e per kg). Only a mass basis needs work.
         return value / MASS_TO_KG[su] if su in MASS_TO_KG and su != 'kg' else value
 
-    if category == 'scope2_location':
+    if category in PER_KWH:
         if su in ('kwh', ''):
             return value
         if su == 'mwh':
@@ -89,7 +106,7 @@ def convert(value: float, category: str, source_unit: str, energy_content: float
         if su in MASS_TO_KG and su != 'kg':
             # e.g. published as lb CO2e/kWh
             return value * MASS_TO_KG[su]
-        raise ValueError(f"cannot convert a grid factor from '{source_unit}' to kWh")
+        raise ValueError(f"cannot convert a per-kWh factor from '{source_unit}' to kWh")
 
     # scope1: target MMBtu
     if su in TO_MMBTU:
@@ -151,13 +168,31 @@ def cmd_build(args) -> int:
 
         ki, vi = idx(key_col), idx(val_col)
         li = idx(label_col) if label_col else None
+        # Long layouts: only rows matching every filter belong to this group.
+        filters = [(idx(col), str(want).strip()) for col, want in (group.get('filters') or {}).items()]
+        key_map: dict[str, str] | None = group.get('key_map')
+        matched: dict[str, int] = {k: 0 for k in (key_map or {})}
+        per_site = bool(group.get('per_site'))
+        if per_site and not args.sites:
+            print(f"skipped group '{group.get('factor_source') or category}': it is written once per site; "
+                  f"pass --sites \"Site A,Site B\" with your site names as BROC has them")
+            continue
+        sites = [s.strip() for s in (args.sites or '').split(',') if s.strip()]
 
         for raw in rows[1:]:
+            if any(('' if (c >= len(raw) or raw[c] is None) else str(raw[c]).strip()) != want for c, want in filters):
+                continue
             key = raw[ki] if ki < len(raw) else None
             val = raw[vi] if vi < len(raw) else None
             if key is None or val is None or str(key).strip() == '':
                 skipped += 1
                 continue
+            if key_map is not None:
+                source_key = str(key).strip()
+                if source_key not in key_map:
+                    continue
+                matched[source_key] += 1
+                key = key_map[source_key]
             try:
                 num = float(val)
             except (TypeError, ValueError):
@@ -168,18 +203,35 @@ def cmd_build(args) -> int:
             except (ValueError, KeyError) as e:
                 sys.exit(f"sheet '{group['sheet']}', key '{key}': {e}")
 
-            out_rows.append({
-                'factor_category': category,
-                'factor_key': str(key).strip(),
-                'label': str(raw[li]).strip() if li is not None and li < len(raw) and raw[li] is not None else '',
-                'co2e_factor': f"{converted:.6g}",
-                'unit': CATEGORY_UNIT[category],
-                'factor_source': group_source,
-                'data_year': data_year,
-                'effective_from': eff_from,
-                'effective_to': eff_to,
-                'notes': note,
-            })
+            label = str(raw[li]).strip() if li is not None and li < len(raw) and raw[li] is not None else ''
+            for factor_key in (sites if per_site else [str(key).strip()]):
+                out_rows.append({
+                    'factor_category': category,
+                    'factor_key': factor_key,
+                    'label': label,
+                    'co2e_factor': f"{converted:.6g}",
+                    'unit': CATEGORY_UNIT[category],
+                    'factor_source': group_source,
+                    'data_year': data_year,
+                    'effective_from': eff_from,
+                    'effective_to': eff_to,
+                    'notes': note,
+                })
+
+        # Every mapped name must be found exactly once. Zero means the publisher
+        # renamed it (or a filter is wrong); two means the filters let through
+        # rows that differ in something the mapping does not pin down.
+        for source_key, n in matched.items():
+            if n != 1:
+                sys.exit(f"group '{group_source}': key_map entry '{source_key}' matched {n} rows, not 1. "
+                         f"{'Check the name with inspect' if n == 0 else 'Add a filter that tells them apart'}.")
+
+    seen: dict[tuple[str, str], int] = {}
+    for i, r in enumerate(out_rows):
+        k = (r['factor_category'], r['factor_key'])
+        if k in seen:
+            sys.exit(f"two rows for {k[0]}/{k[1]}: groups overlap. Each key may come from one row of the source.")
+        seen[k] = i
 
     out = base / 'factors.csv'
     with out.open('w', newline='', encoding='utf-8') as fh:
@@ -206,6 +258,7 @@ def main() -> int:
 
     b = sub.add_parser('build', help='emit factors.csv from a mapping.json')
     b.add_argument('mapping')
+    b.add_argument('--sites', help='comma-separated site names, for groups marked "per_site"')
     b.set_defaults(func=cmd_build)
 
     args = ap.parse_args()

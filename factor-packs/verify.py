@@ -29,6 +29,8 @@ COLUMNS = [
 CATEGORY_UNIT = {
     'scope1': 'MMBtu',
     'scope2_location': 'kWh',
+    'scope2_residual': 'kWh',
+    'scope2_heat': 'kWh',
     'refrigerant': 'kg',
 }
 
@@ -42,10 +44,14 @@ CATEGORY_UNIT = {
 #
 #   scope1            kg CO2e / MMBtu   fuels cluster around 50-100
 #   scope2_location   kg CO2e / kWh     grids range from near-zero to ~1.0
+#   scope2_residual   kg CO2e / kWh     residual mixes run higher than grids, still < 2
+#   scope2_heat       kg CO2e / kWh     purchased heat/steam, typically 0.1-0.4
 #   refrigerant       kg CO2e / kg      GWPs run from single digits to ~15,000
 PLAUSIBLE = {
     'scope1': (1.0, 1000.0),
     'scope2_location': (0.0, 2.0),
+    'scope2_residual': (0.0, 2.0),
+    'scope2_heat': (0.0, 2.0),
     'refrigerant': (1.0, 30000.0),
 }
 

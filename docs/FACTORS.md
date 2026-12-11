@@ -58,6 +58,13 @@ Attribution goes in `NOTICE` and in the pack's own README:
 > Licence v3.0. UK Government GHG Conversion Factors for Company Reporting,
 > \<year\>, Department for Energy Security and Net Zero.
 
+**Shipped:** `factor-packs/defra-2026/` holds the 2026 Scope 1 fuels (eight,
+mapped to BROC's fuel keys) ready to import, plus a mapping that adds UK grid
+electricity and district heat for the sites you name. Its `ATTRIBUTION.md`
+says which fuels map where, which were left out and why, and how the numbers
+were checked. Scope 1 custom factors apply organization-wide, so read its
+"Before you load it" section first if you also report non-UK sites.
+
 ---
 
 ## What the reference tables hold
