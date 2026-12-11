@@ -283,6 +283,51 @@ export function hasAmbiguousDates(values: string[]): boolean {
   });
 }
 
+export interface DateColumnInfo {
+  order: DateOrder | 'unknown';
+  ambiguous: boolean;
+  /**
+   * For a column that cannot tell on its own: the order another date column in
+   * the same file proves, with the value that proves it. A suggestion only;
+   * the person still confirms it, because the column itself does not settle it.
+   */
+  suggested?: { order: DateOrder; column: string; example: string };
+}
+
+/**
+ * Which columns hold dates, and in which order each is written.
+ *
+ * An export uses one date convention throughout, so when the entry date column
+ * only has dates like 01/03 that read either way, a "31/03" in the period-end
+ * column next to it is good evidence. It is offered as a suggestion, never
+ * applied silently, and not at all when the file's columns disagree.
+ */
+export function describeDateColumns(headers: string[], rows: Record<string, string>[]): Record<string, DateColumnInfo> {
+  const out: Record<string, DateColumnInfo> = {};
+  for (const h of headers) {
+    const values = rows.map((r) => r[h] ?? '').filter((v) => v.trim() !== '');
+    if (values.length === 0) continue;
+    const readable = values.filter((v) => parseDate(v, 'mdy') !== null || parseDate(v, 'dmy') !== null).length;
+    // A column of plain numbers can look like spreadsheet day numbers; only a
+    // column that is mostly something else date-shaped counts.
+    if (readable / values.length >= 0.8 && !values.every((v) => /^\d+(\.\d+)?$/.test(v.trim()))) {
+      out[h] = { order: detectDateOrder(values), ambiguous: hasAmbiguousDates(values) };
+    }
+  }
+  const proven = Object.entries(out).filter(([, d]) => d.order !== 'unknown');
+  const orders = new Set(proven.map(([, d]) => d.order));
+  if (orders.size === 1) {
+    const [column] = proven[0];
+    const order = proven[0][1].order as DateOrder;
+    const example = rows.map((r) => (r[column] ?? '').trim())
+      .find((v) => { const m = v.match(/^(\d{1,2})[/.-](\d{1,2})[/.-]/); return !!m && (+m[1] > 12 || +m[2] > 12); }) ?? '';
+    for (const d of Object.values(out)) {
+      if (d.order === 'unknown' && d.ambiguous) d.suggested = { order, column, example };
+    }
+  }
+  return out;
+}
+
 // ─── Numbers ────────────────────────────────────────────────────────────────
 
 /**

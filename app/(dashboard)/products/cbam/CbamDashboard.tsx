@@ -130,7 +130,9 @@ export function CbamDashboard({ org, products, rules, suppliers, values, imports
         <Card><CardContent className="py-3">
           <p className="text-xs text-gray-500">Certificates to surrender</p>
           <p className="text-2xl font-semibold text-gray-900">{t(certs.net, 0)}</p>
-          <p className="text-xs text-gray-500">{certs.estimatedCostEur != null ? `about ${eur(certs.estimatedCostEur)}` : 'record quarterly prices for a cost'}</p>
+          <p className="text-xs text-gray-500">{summary.obligationsApply && !certs.freeAllocationRecorded
+            ? <span className="text-amber-700">before the free allocation adjustment</span>
+            : certs.estimatedCostEur != null ? `about ${eur(certs.estimatedCostEur)}` : 'record quarterly prices for a cost'}</p>
         </CardContent></Card>
         <Card><CardContent className="py-3">
           <p className="text-xs text-gray-500">Declaration due</p>

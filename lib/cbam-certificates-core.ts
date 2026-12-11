@@ -115,6 +115,8 @@ export interface YearPosition {
   cancelledOn: string;
   /** Imports still without emissions: the figure needed may grow. */
   incompleteImports: number;
+  /** No free allocation adjustment recorded yet: the figure needed may fall (Art. 31). */
+  freeAllocationPending: boolean;
 }
 
 export function yearPosition(imports: ImportRow[], decl: DeclarationRow | null, tx: CertificateTx[], year: number): YearPosition {
@@ -144,6 +146,7 @@ export function yearPosition(imports: ImportRow[], decl: DeclarationRow | null, 
     repurchaseRequestBy: repurchaseRequestBy(year),
     cancelledOn: cancelledOn(year),
     incompleteImports: summary.incomplete,
+    freeAllocationPending: summary.obligationsApply && !certs.freeAllocationRecorded,
   };
 }
 

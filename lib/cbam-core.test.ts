@@ -110,6 +110,18 @@ describe('issues', () => {
     expect(msgs.some((m) => m.includes('no embedded emissions'))).toBe(true);
     expect(msgs.some((m) => m.includes('declarant number'))).toBe(true);
   });
+  it('does not count an unrecorded free allocation adjustment as zero', () => {
+    const s = summariseYear([imp({ quantity: 60 })], 2026);
+    expect(certificatesFor(s, decl({ free_allocation_adjustment: null })).freeAllocationRecorded).toBe(false);
+    expect(certificatesFor(s, null).freeAllocationRecorded).toBe(false);
+    expect(certificatesFor(s, decl({ free_allocation_adjustment: 0 })).freeAllocationRecorded).toBe(true);
+    const warn = (d: ReturnType<typeof decl> | null) => declarationIssues(s, d).some((i) => i.message.includes('free allocation'));
+    expect(warn(decl({ free_allocation_adjustment: null }))).toBe(true);
+    expect(warn(decl({ free_allocation_adjustment: 0 }))).toBe(false);
+    const csv = declarationCsv(s, decl({ free_allocation_adjustment: null }), 'Op');
+    expect(csv).toContain('not recorded');
+    expect(csv).toContain('before the free allocation adjustment');
+  });
   it('asks nothing of an importer under the threshold', () => {
     expect(declarationIssues(summariseYear([imp({ quantity: 10 })], 2026), null)).toEqual([]);
   });
@@ -121,7 +133,7 @@ describe('issues', () => {
 
 describe('declarationCsv', () => {
   it('lists each type of goods and the certificate figures', () => {
-    const csv = declarationCsv(summariseYear([imp({ quantity: 60 })], 2026), decl(), 'Acme BV');
+    const csv = declarationCsv(summariseYear([imp({ quantity: 60 })], 2026), decl({ free_allocation_adjustment: 0 }), 'Acme BV');
     expect(csv).toContain('73269098,Iron & Steel,tonne,60,120');
     expect(csv).toContain('CBAM certificates to surrender,120');
     expect(declarationCsv(summariseYear([imp()], 2026), decl(), '-1+1')).toContain("Declarant,'-1+1,");

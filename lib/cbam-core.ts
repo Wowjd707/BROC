@@ -253,6 +253,13 @@ export interface Certificates {
   estimatedCostEur: number | null;
   /** Average price weighted by each quarter's emissions. */
   averagePriceEur: number | null;
+  /**
+   * Whether a free allocation adjustment (Art. 31) has been recorded, zero
+   * included. Until it is, `net` is the figure before it: an unknown is not
+   * counted as zero, and while EU ETS free allocation is being phased out the
+   * adjustment can remove most of a year's certificates.
+   */
+  freeAllocationRecorded: boolean;
 }
 
 /**
@@ -282,6 +289,7 @@ export function certificatesFor(s: YearSummary, d: Pick<DeclarationRow,
     net,
     averagePriceEur,
     estimatedCostEur: averagePriceEur == null ? null : net * averagePriceEur,
+    freeAllocationRecorded: d?.free_allocation_adjustment != null,
   };
 }
 
@@ -292,6 +300,7 @@ export function declarationIssues(s: YearSummary, d: DeclarationRow | null): Iss
   if (s.incomplete > 0) out.push({ level: 'block', message: `${s.incomplete} import${s.incomplete === 1 ? ' has' : 's have'} no embedded emissions yet.` });
   if (!d?.authorised_declarant_number?.trim()) out.push({ level: 'block', message: 'No authorised CBAM declarant number recorded.' });
   const unverified = s.lines.some((l) => (l.actualShare ?? 0) > 0 && l.verificationReports.length === 0);
+  if (d?.free_allocation_adjustment == null) out.push({ level: 'warn', message: 'No free allocation adjustment recorded (Art. 31), so the certificates shown are before it. Record 0 if none applies.' });
   if (unverified) out.push({ level: 'warn', message: 'Some actual values have no verification report listed (Art. 6(2)(d)).' });
   if (!s.threshold.confirmed) out.push({ level: 'warn', message: `No threshold is recorded for ${s.year}; ${s.threshold.tonnes} t from an earlier year is used. Check for a Commission update under Art. 2a(3).` });
   return out;
@@ -315,8 +324,8 @@ export function declarationCsv(s: YearSummary, d: DeclarationRow | null, operato
     [],
     ['Embedded emissions, total (tCO2e)', fmt(s.embedded)],
     ['Less: carbon price paid in country of origin (Art. 9), certificates', fmt(c.carbonPriceDeduction), d?.carbon_price_deduction_source ?? ''],
-    ['Less: free allocation adjustment (Implementing Regulation (EU) 2025/2620), certificates', fmt(c.freeAllocationAdjustment), d?.free_allocation_source ?? ''],
-    ['CBAM certificates to surrender', fmt(c.net)],
+    ['Less: free allocation adjustment (Implementing Regulation (EU) 2025/2620), certificates', c.freeAllocationRecorded ? fmt(c.freeAllocationAdjustment) : 'not recorded', d?.free_allocation_source ?? ''],
+    [c.freeAllocationRecorded ? 'CBAM certificates to surrender' : 'CBAM certificates to surrender, before the free allocation adjustment', fmt(c.net)],
     ['Estimated cost (EUR)', c.estimatedCostEur == null ? 'prices not recorded for every quarter' : fmt(c.estimatedCostEur, 2), d?.price_source ?? ''],
     [],
     ['Net mass counting towards the threshold (t)', fmt(s.thresholdMass), `threshold ${s.threshold.tonnes} t`, s.threshold.source],

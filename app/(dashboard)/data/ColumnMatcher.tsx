@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Sparkles } from 'lucide-react';
 import {
   applyMapping, mappingProblems, mappableFields, requiredFields, fieldLabel, displayHeader, detectPeriodColumns,
-  FIELD_HINTS, type ColumnMapping, type DateOrder,
+  FIELD_HINTS, type ColumnMapping, type DateOrder, type DateColumnInfo,
 } from '@/lib/column-mapping-core';
 import type { EntryFamily } from '@/lib/staged-import-core';
 
@@ -16,7 +16,7 @@ export interface MappingInfo {
   headers: string[];
   sample: Record<string, string>[];
   suggestion: ColumnMapping;
-  dates: Record<string, { order: DateOrder | 'unknown'; ambiguous: boolean }>;
+  dates: Record<string, DateColumnInfo>;
   rowCount: number;
 }
 
@@ -41,12 +41,18 @@ export function ColumnMatcher({ family, info, aiEnabled, busy, onBack, onConfirm
   const [mapping, setMapping] = useState<ColumnMapping>(() => {
     const s = info.suggestion;
     const dateCol = s.columns.entry_date;
-    const order = dateCol ? info.dates[dateCol]?.order : undefined;
-    return { ...s, dateOrder: order && order !== 'unknown' ? order : s.dateOrder };
+    const d = dateCol ? info.dates[dateCol] : undefined;
+    const order = d?.order !== 'unknown' ? d?.order : d?.suggested?.order;
+    return { ...s, dateOrder: order ?? s.dateOrder };
   });
   const [fromAi, setFromAi] = useState<Set<string>>(new Set());
   const [constantFields, setConstantFields] = useState<Set<string>>(new Set(Object.keys(info.suggestion.constants)));
-  const [dateOrderChosen, setDateOrderChosen] = useState(false);
+  // A suggestion from another date column counts as a choice until the person
+  // changes it; they see it, with its evidence, next to the first rows.
+  const [dateOrderChosen, setDateOrderChosen] = useState(() => {
+    const c = info.suggestion.columns.entry_date;
+    return !!(c && info.dates[c]?.suggested);
+  });
   const [aiBusy, setAiBusy] = useState(false);
   const [aiNote, setAiNote] = useState('');
 
@@ -70,11 +76,18 @@ export function ColumnMatcher({ family, info, aiEnabled, busy, onBack, onConfirm
       delete columns[field];
       if (value !== NOT_IN_FILE && value !== SAME_FOR_ALL) { columns[field] = value; delete constants[field]; }
       if (value !== SAME_FOR_ALL) delete constants[field];
+      // A new date column brings its own order: the label beside the picker
+      // and the conversion must not disagree.
+      if (field === 'entry_date') {
+        const d = info.dates[value];
+        const order = d?.order !== 'unknown' ? d?.order : d?.suggested?.order;
+        if (order) return { ...m, columns, constants, dateOrder: order };
+      }
       return { ...m, columns, constants };
     });
     setConstantFields((s) => { const n = new Set(s); if (value === SAME_FOR_ALL) n.add(field); else n.delete(field); return n; });
     setFromAi((s) => { const n = new Set(s); n.delete(field); return n; });
-    if (field === 'entry_date') setDateOrderChosen(false);
+    if (field === 'entry_date') setDateOrderChosen(!!info.dates[value]?.suggested);
   }
 
   function setLayout(toWide: boolean) {
@@ -199,6 +212,9 @@ export function ColumnMatcher({ family, info, aiEnabled, busy, onBack, onConfirm
                   <SelectItem value="dmy">3 April (day first)</SelectItem>
                 </SelectContent>
               </Select>
+            )}
+            {dateInfo?.suggested && dateInfo.order === 'unknown' && mapping.dateOrder === dateInfo.suggested.order && (
+              <p className="text-xs text-gray-500">Suggested because &ldquo;{displayHeader(dateInfo.suggested.column)}&rdquo; has {dateInfo.suggested.example}. Check the first rows below.</p>
             )}
           </div>
         )}

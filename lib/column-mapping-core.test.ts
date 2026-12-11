@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   suggestMapping, needsMapping, applyMapping, mappingProblems, parseDate, parseMonth, parseNumber,
-  detectDateOrder, hasAmbiguousDates, detectPeriodColumns, readHeader, describeMapping, type ColumnMapping,
+  detectDateOrder, hasAmbiguousDates, describeDateColumns, detectPeriodColumns, readHeader, describeMapping, type ColumnMapping,
 } from './column-mapping-core';
 import { HEADER_ALIASES } from './staged-import-core';
 
@@ -208,5 +208,25 @@ describe('mapped rows through the importer', () => {
     expect(staged[0].resolved.quantity).toBe('12500');
     expect(staged[0].resolved.source_type).toBe('electricity');
     expect(staged[1].resolved.quantity).toBe('1050.5');
+  });
+});
+
+describe('describeDateColumns', () => {
+  const rows = [
+    { start: '01/03/2026', end: '31/03/2026', kwh: '412880' },
+    { start: '01/04/2026', end: '30/04/2026', kwh: '398120' },
+  ];
+  it('suggests the order another date column in the file proves, without applying it', () => {
+    const d = describeDateColumns(['start', 'end', 'kwh'], rows);
+    expect(d.end.order).toBe('dmy');
+    expect(d.start.order).toBe('unknown');
+    expect(d.start.suggested).toEqual({ order: 'dmy', column: 'end', example: '31/03/2026' });
+    expect(d.kwh).toBeUndefined();
+  });
+  it('suggests nothing when the columns disagree, or none can tell', () => {
+    const d = describeDateColumns(['a', 'b', 'c'], [{ a: '31/03/2026', b: '03/31/2026', c: '01/03/2026' }]);
+    expect([d.a.order, d.b.order, d.c.order]).toEqual(['dmy', 'mdy', 'unknown']);
+    expect(d.c.suggested).toBeUndefined();
+    expect(describeDateColumns(['start'], [{ start: '01/03/2026' }]).start.suggested).toBeUndefined();
   });
 });

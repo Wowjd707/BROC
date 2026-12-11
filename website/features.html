@@ -38,7 +38,7 @@
   <div class="wrap">
     <table class="ledger">
       <tbody>
-        <tr><td>Emissions</td><td><strong>Scope 1, 2 and 3.</strong> The emission factor and where it came from are saved with every entry, and Scope 2 is shown both location-based and market-based.</td></tr>
+        <tr><td>Emissions</td><td><strong>Scope 1, 2 and 3.</strong> The emission factor and where it came from are saved with every entry, and Scope 2 is shown both location-based and market-based. US EPA factors are built in, and the UK government's 2026 factors come ready to import.</td></tr>
         <tr><td>Water and waste</td><td><strong>Water withdrawal, discharge and consumption</strong> by site, and waste by stream with diversion and recycling rates.</td></tr>
         <tr><td>Social and governance</td><td><strong>Safety</strong> (hours worked, recordable and lost-time injuries, near misses), <strong>workforce</strong> (headcount, hiring, turnover), training hours, and board and ethics metrics.</td></tr>
         <tr><td>Business metrics and KPIs</td><td><strong>Revenue, production, floor area and operating hours</strong> as denominators, so any metric can be shown per unit and compared year over year.</td></tr>
@@ -46,8 +46,11 @@
         <tr><td>Goals and projects</td><td><strong>Targets for emissions, water and waste</strong>, including an SBTi 1.5 °C pathway, tracked against the projects meant to deliver them.</td></tr>
         <tr><td>Materiality</td><td><strong>A double materiality assessment</strong> with a matrix. It decides which topics your CSRD report has to cover.</td></tr>
         <tr><td>Disclosures and reports</td><td><strong>TCFD, IFRS S2, ESRS, GRI and the California climate laws</strong>, all built from the same data, plus CSV exports and a report you can share as a single file.</td></tr>
+        <tr><td>Product compliance</td><td><strong>CBAM, EUDR, PFAS and packaging, part by part.</strong> CBAM imports through to the annual declaration and the certificates to buy and surrender, EUDR plots, risk assessments and due diligence statements, PFAS declarations from suppliers, and packaging under the EU's PPWR.</td></tr>
         <tr><td>Regulation tracker</td><td><strong>Around twenty regulations and standards</strong>, from CBAM and EUDR to PFAS rules and the SEC, each with its next deadline and a cited, dated source.</td></tr>
+        <tr><td>Moving in</td><td><strong>Import the history you already have.</strong> Upload the export from the tool you're leaving as it is, match its columns once, and check every row before anything is saved.</td></tr>
         <tr><td>Data review</td><td><strong>Flags things to check</strong> before you report: sites that stopped reporting, gaps, sudden swings, outliers and duplicates.</td></tr>
+        <tr><td>Year-end close</td><td><strong>Lock a finished year</strong> so its figures stop moving. Only an admin can reopen it, with a reason that stays in the year's history.</td></tr>
         <tr><td>Evidence and access</td><td><strong>Attach the invoice or meter reading</strong> to the number it supports, and every change is logged. Give your auditor read-only access, and sign in with your company account.</td></tr>
       </tbody>
     </table>
@@ -70,6 +73,14 @@
 
     <div class="feature">
       <div class="copy">
+        <h3>Bring your history with you</h3>
+        <p>Upload the export from the tool you're leaving, as it is. BROC matches the columns it recognizes, and if you've connected an AI provider it can suggest the rest. You confirm every match and see the first rows exactly as they'll be read, dates and number formats included. Nothing is saved until you've reviewed every row.</p>
+      </div>
+      <div class="shot narrow"><img src="img/import-columns.webp" width="860" height="1230" loading="lazy" alt="Matching the columns of a utility export to BROC's fields: entry date, quantity, source type and site matched from the column names, the date order suggested from another column, and the first rows as they will be read"></div>
+    </div>
+
+    <div class="feature">
+      <div class="copy">
         <h3>One set of data for every framework</h3>
         <p>Your data feeds TCFD, IFRS S2, ESRS, GRI and California's SB 253 and 261 at the same time. Write a narrative answer once and reuse it. For CSRD, you're only asked about the topics your double materiality assessment flagged.</p>
       </div>
@@ -82,6 +93,22 @@
         <p>Set goals for emissions, water or waste, including an SBTi 1.5 °C pathway, and BROC shows how much you've already achieved, how much your planned projects should cover, and the gap that's left.</p>
       </div>
       <div class="shot"><img src="img/goals.webp" width="1580" height="731" loading="lazy" alt="Goals: current emissions, pipeline reduction, and each target's path showing achieved versus pipeline"></div>
+    </div>
+
+    <div class="feature">
+      <div class="copy">
+        <h3>Know where each regulation stands, and how sure that is</h3>
+        <p>Each regulation carries its next milestone, its sources and the date someone last checked it. BROC watches those sources and queues any change for you to review; nothing is updated until a person approves it. An entry nobody has checked in a while says so.</p>
+      </div>
+      <div class="shot"><img src="img/regulations.webp" width="1580" height="1020" loading="lazy" alt="Regulatory tracker: regimes tracked, binding today, milestones within 90 days and entries to re-verify, then the dated milestones coming up next"></div>
+    </div>
+
+    <div class="feature">
+      <div class="copy">
+        <h3>CBAM from customs entry to certificates</h3>
+        <p>Record each import against its part and BROC tracks the 50-tonne threshold, the embedded emissions, the annual declaration and the certificates to buy and surrender, citing the article behind each rule. What it doesn't know yet, like an import without emissions data, is shown as missing, not counted as zero.</p>
+      </div>
+      <div class="shot"><img src="img/cbam.webp" width="1580" height="900" loading="lazy" alt="CBAM: net mass against the 50-tonne threshold, embedded emissions, certificates to surrender before the free allocation adjustment, the declaration due date, and the year's imports with one missing its emissions"></div>
     </div>
 
     <div class="feature">

@@ -89,6 +89,20 @@ is already achieved and how much your project pipeline covers.
 
 ![Goals: current emissions, pipeline reduction, and each target's path showing achieved versus pipeline](docs/screenshots/goals.png)
 
+**CBAM from customs entry to certificates.** Record imports against the part
+they are for, and BROC tracks the 50-tonne threshold, embedded emissions, the
+annual declaration and the certificates to buy and surrender, citing the
+article behind each rule. What is not known yet is shown as missing, never as
+zero.
+
+![CBAM: net mass against the threshold, embedded emissions, certificates before the free allocation adjustment, and the year's imports with one missing its emissions](docs/screenshots/cbam.png)
+
+**Regulations with their sources and their age.** Each regime carries its
+next milestone, cited sources and the date a person last checked it. Changes
+at the sources are queued for review, never applied on their own.
+
+![Regulatory tracker: regimes tracked, binding today, milestones within 90 days and entries to re-verify, then what lands next](docs/screenshots/regulations.png)
+
 <table>
 <tr>
 <td width="38%" valign="top">

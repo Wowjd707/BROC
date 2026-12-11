@@ -19,3 +19,10 @@ JPEG of the dashboard for link previews (`og-dashboard.jpg`). Capture at the
 screen's full resolution and without lossy compression: a screenshot saved as
 JPEG and then compressed again blurs every label. When the README screenshots
 are retaken, refresh these too.
+
+`import-columns.webp` is a crop of the import dialog alone, so it sits in a
+narrower frame (`.shot.narrow`). The CBAM, regulation tracker and import
+screenshots were taken from the real screens filled with an illustrative
+company's data (December 2026). The regulation entries are the ones a fresh
+install ships with. They were captured at 1520 × 1000 and 1.25× zoom, the same
+scale as the others, so text is the same size across the page.

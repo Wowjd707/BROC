@@ -97,6 +97,11 @@ describe('yearPosition', () => {
     const p = yearPosition([...year2026, imp({ direct_emissions: null })], null, [], 2026);
     expect(p.incompleteImports).toBe(1);
   });
+
+  it('tells you the figure may fall while no free allocation adjustment is recorded', () => {
+    expect(yearPosition(year2026, null, [], 2026).freeAllocationPending).toBe(true);
+    expect(yearPosition([], null, [], 2026).freeAllocationPending).toBe(false);
+  });
 });
 
 describe('cancelledOn (Art. 24)', () => {

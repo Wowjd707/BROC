@@ -10,8 +10,8 @@ import {
   type EntryFamily, type StagedRow, type StagingContext,
 } from './staged-import-core';
 import {
-  applyMapping, describeMapping, detectDateOrder, hasAmbiguousDates, mappingProblems, needsMapping, parseDate, suggestMapping,
-  type ColumnMapping, type DateOrder,
+  applyMapping, describeDateColumns, describeMapping, mappingProblems, needsMapping, suggestMapping,
+  type ColumnMapping, type DateColumnInfo,
 } from './column-mapping-core';
 import type { MetricCatalogEntry } from './import-cascade-core';
 
@@ -105,7 +105,7 @@ export type StageOutcome =
       sample: Record<string, string>[];
       suggestion: ColumnMapping;
       /** Per column that holds dates: the day/month order the file settles, if any. */
-      dates: Record<string, { order: DateOrder | 'unknown'; ambiguous: boolean }>;
+      dates: Record<string, DateColumnInfo>;
       rowCount: number;
     };
 
@@ -261,17 +261,7 @@ async function stageParsedRows(
 /** What the matching screen needs: headers, a short preview, a first guess, and what the dates say. */
 function describeFileForMapping(family: EntryFamily, headers: string[], rows: Record<string, string>[]): StageOutcome {
   const short = (v: string) => (v.length > 80 ? `${v.slice(0, 77)}...` : v);
-  const dates: Record<string, { order: DateOrder | 'unknown'; ambiguous: boolean }> = {};
-  for (const h of headers) {
-    const values = rows.map((r) => r[h] ?? '').filter((v) => v.trim() !== '');
-    if (values.length === 0) continue;
-    const readable = values.filter((v) => parseDate(v, 'mdy') !== null || parseDate(v, 'dmy') !== null).length;
-    // A column of plain numbers can look like spreadsheet day numbers; only a
-    // column that is mostly something else date-shaped counts.
-    if (readable / values.length >= 0.8 && !values.every((v) => /^\d+(\.\d+)?$/.test(v.trim()))) {
-      dates[h] = { order: detectDateOrder(values), ambiguous: hasAmbiguousDates(values) };
-    }
-  }
+  const dates = describeDateColumns(headers, rows);
   return {
     kind: 'needs_mapping',
     headers,

@@ -75,7 +75,9 @@ export function CertificatesPanel({ year, imports, decl, transactions, holdingCh
           <p className="text-2xl font-semibold text-gray-900">{t(pos.needed)}</p>
           <p className="text-xs text-gray-500">{pos.incompleteImports > 0
             ? <span className="text-amber-700">may grow: {pos.incompleteImports} import{pos.incompleteImports === 1 ? '' : 's'} without emissions</span>
-            : 'after recorded deductions'}</p>
+            : pos.freeAllocationPending
+              ? <span className="text-amber-700">before the free allocation adjustment</span>
+              : 'after recorded deductions'}</p>
         </CardContent></Card>
         <Card><CardContent className="py-3">
           <p className="text-xs text-gray-500">Bought</p>
