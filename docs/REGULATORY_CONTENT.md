@@ -294,23 +294,36 @@ The **Entries to re-verify** metric on the page counts anything past the
 
 ---
 
-## Known gaps in the seed content
+## Re-verification log
 
-Carried from the 4 September 2026 research and worth resolving before anyone
-relies on them. Each is stated in the entry's own `confidence_note` too, so a
-reader meets the caveat where it matters rather than only here.
+| Date | Migration | What |
+| --- | --- | --- |
+| 4 Sept. 2026 | 024, 033 | Seed research, all entries |
+| 8 Dec. 2026 | 055 | EUDR (Delegated Regulation (EU) 2026/2102) |
+| 11 Dec. 2026 | 057 | The other 20 entries still at the seed date. Changed: SB 253 and SB 261 (Ninth Circuit, 9 Nov.), CSRD-ESRS (revised ESRS in the OJ), CBAM (downstream deal, certificate pricing), EU PFAS (SEAC final opinion), EU Taxonomy (revised criteria adopted), GHGRP (deadline to 10 March 2027, repeal at OMB), TSCA PFAS, drinking water PFAS, ISO 14068:2026, ISSB nature Exposure Draft, SBTi V2.0 validation, PPWR implementing acts, GHGP Scope 2 working group, US states (New York S9072A). Re-dated with no change in substance: GHGP Corporate, Scope 3 and Land Sector, CSDDD, SEC. |
 
-- **EUDR** — whether the 13 July 2026 product-scope delegated act has cleared
-  EP/Council scrutiny; the specific high-risk and low-risk country lists; the
-  binding status of the proposed downstream due-diligence-statement changes.
-- **CA SB 253** — whether OAL has approved the modified regulation, and whether
-  CARB's guidance and intake platform launched as planned on 1 September 2026.
-  One source (KPMG) implied assurance applies in 2026; two more specific sources
-  place it in 2027. Confirm against CARB's regulation text.
-- **CA SB 261** — whether the Ninth Circuit has ruled in *Chamber of Commerce
-  v. Sanchez*. The single most volatile entry on the page.
-- **SEC** — whether a final rescission has been adopted since the comment period
-  closed 3 August 2026.
+Migration 049's Minnesota and Maine entries were researched on 24 November
+2026 and were not part of the December pass.
+
+---
+
+## Known gaps in the content
+
+Each is stated in the entry's own `confidence_note` too, so a reader meets the
+caveat where it matters rather than only here. Updated with migration 057.
+
+- **EUDR** — which countries the benchmarking list places in each risk class.
+- **CA SB 253** — when the district court rules on whether Scope 3 can be
+  severed, and the 2027 deadline, which CARB's next rulemaking sets.
+- **CA SB 261** — whether further review of the Ninth Circuit's 9 November 2026
+  ruling is sought.
+- **SEC** — a final rescission vote; none found on 11 December 2026.
+- **EU PFAS** — ECHA's own release on SEAC's final opinion could not be
+  fetched; the date and substance are from several consistent secondary
+  sources.
+- **EU Taxonomy** — C(2026) 8397's recital 28 says 1 January 2027 while its
+  Article 2 says 1 January 2028; the entry follows Article 2. Check the OJ text
+  once published.
 - **PPWR / CBAM / CSDDD** — the PFAS thresholds, the 50-tonne de minimis
   definition and the 3% penalty cap were sourced to the Commission, Council or
   law-firm analysis rather than to the article text, because EUR-Lex serves
@@ -323,6 +336,6 @@ reader meets the caveat where it matters rather than only here.
   from DEP's 60- and 18-month rule rather than published. The same two laws
   drive the rules on each part's PFAS tab (`REGIMES` in `lib/pfas-core.ts`,
   same codes): when the watch flags a change to either, update both.
-- **US states** — Colorado, New Jersey and Illinois statuses come from an
-  April 2025 source and their 2026-session outcomes are unverified. No
-  Washington enterprise-level bill was found either way.
+- **US states** — New Jersey and Illinois statuses come from secondary trackers
+  of October–November 2026. No Washington enterprise-level bill was found
+  either way.

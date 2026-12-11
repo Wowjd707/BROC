@@ -334,7 +334,7 @@ cp .env.example .env.local
 
 On a new, empty Supabase project, the quickest way is one paste: open the SQL
 editor, paste the whole of `supabase/install.sql`, and run it. It holds every
-migration (**001–056**) in order, runs as one transaction, refuses to run on a
+migration (**001–057**) in order, runs as one transaction, refuses to run on a
 database that already has BROC, and records what it applied so later upgrades
 know where you are.
 
@@ -485,7 +485,7 @@ lib/                     business logic + Supabase clients (~53 modules)
   supabase/              client/server/service clients + generated types
   *-core.ts              pure, I/O-free logic with paired *-core.test.ts
 supabase/
-  migrations/            001–056, numbered SQL (source of truth for schema)
+  migrations/            001–057, numbered SQL (source of truth for schema)
   install.sql            all migrations as one file, for an empty database (generated)
   seed.sql               standalone demo org
   seed_demo.sql          demo data for your existing org (recommended)

@@ -870,6 +870,7 @@ date it was last verified.
 | 053 | Fixes from the December review: `cbam_supplier_factors` UPDATE gets a `WITH CHECK` and may not name another organization's supplier; `delete_business_metric_value()` (a business metric figure could not be deleted before); `import_batches.commit_started_at`, so a batch is committed once |
 | 054 | CBAM certificates: `cbam_certificate_transactions` (bought, surrendered, repurchased, cancelled, per emissions year) and `cbam_holding_checks` (the registry's quarter-end figure); capability map description |
 | 055 | EUDR tracker entry rewritten from the texts as of 8 December 2026 (Delegated Regulation (EU) 2026/2102 in force), only where it still holds the 024 seed wording; feed entry for the amendment |
+| 057 | Regulatory tracker re-verified on 11 December 2026: the 20 entries still at the 4 September seed date rewritten or re-dated from current sources, only where untouched; ten feed entries (see `docs/REGULATORY_CONTENT.md`, re-verification log) |
 | 056 | `import_batches.column_mapping`: how a file not in BROC's template was read (column matches, values set for every row, month columns, date order, decimal mark, who proposed it), kept with the batch |
 
 ## Applying migrations
