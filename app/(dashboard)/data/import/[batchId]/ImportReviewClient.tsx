@@ -39,6 +39,7 @@ interface Props {
   batch: {
     id: string; family: EntryFamily; filename: string | null;
     status: string; rowCount: number; committedCount: number;
+    mappingDescription?: string[] | null;
   };
   columns: string[];
   rows: ReviewRow[];
@@ -175,6 +176,18 @@ export function ImportReviewClient({ batch, columns, rows, adjustments, sites, c
           </p>
         </InfoBubble>
       </div>
+
+      {batch.mappingDescription && batch.mappingDescription.length > 0 && (
+        <details className="rounded-lg border border-gray-200 bg-white px-4 py-3 mb-4 text-sm">
+          <summary className="cursor-pointer text-gray-700 font-medium">How this file was read</summary>
+          <ul className="mt-2 space-y-0.5 text-xs text-gray-600">
+            {batch.mappingDescription.map((d) => <li key={d}>{d}</li>)}
+          </ul>
+          <p className="mt-2 text-[11px] text-gray-400">
+            Each date and number converted on the way in is listed under its row as an <strong>auto</strong> change.
+          </p>
+        </details>
+      )}
 
       {committed ? (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 mb-6 text-sm text-emerald-900">

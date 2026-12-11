@@ -6,9 +6,13 @@ import { parseCsvToObjects } from './csv';
 import { parseWorkbook } from './workbook-parse';
 import { createEmissionEntry, createEhsEntry } from './entries';
 import {
-  stageRow, applyValue, isCommittable,
+  stageRow, applyValue, isCommittable, HEADER_ALIASES,
   type EntryFamily, type StagedRow, type StagingContext,
 } from './staged-import-core';
+import {
+  applyMapping, describeMapping, detectDateOrder, hasAmbiguousDates, mappingProblems, needsMapping, parseDate, suggestMapping,
+  type ColumnMapping, type DateOrder,
+} from './column-mapping-core';
 import type { MetricCatalogEntry } from './import-cascade-core';
 
 /**
@@ -91,6 +95,20 @@ async function resolveContext(): Promise<Result<{
   };
 }
 
+/** A staged batch, or what the dialog needs to match a file's columns first. */
+export type StageOutcome =
+  | { kind: 'staged'; batchId: string; rows: number; needsReview: number }
+  | {
+      kind: 'needs_mapping';
+      headers: string[];
+      /** The first few data rows, values shortened, for the matching screen's preview. */
+      sample: Record<string, string>[];
+      suggestion: ColumnMapping;
+      /** Per column that holds dates: the day/month order the file settles, if any. */
+      dates: Record<string, { order: DateOrder | 'unknown'; ambiguous: boolean }>;
+      rowCount: number;
+    };
+
 /**
  * Parse a file into a draft batch.
  *
@@ -102,12 +120,15 @@ export async function createStagedBatch(
   family: EntryFamily,
   filename: string | null,
   csvText: string,
-): Promise<Result<{ batchId: string; rows: number; needsReview: number }>> {
-  return stageParsedRows(family, filename, parseCsvToObjects(csvText).rows);
+  mapping?: ColumnMapping | null,
+): Promise<Result<StageOutcome>> {
+  const parsed = parseCsvToObjects(csvText);
+  return stageParsedRows(family, filename, parsed.rows, parsed.headers, mapping ?? null);
 }
 
 /**
- * Stage a filled-in .xlsx template.
+ * Stage a filled-in .xlsx template, or any spreadsheet once its columns are
+ * matched.
  *
  * Converges on the same rows a CSV produces, so everything downstream — the
  * cascade, the review screen, the adjustment trail — is unchanged. The only
@@ -118,7 +139,8 @@ export async function createStagedBatchFromWorkbook(
   family: EntryFamily,
   filename: string | null,
   buffer: Buffer,
-): Promise<Result<{ batchId: string; rows: number; needsReview: number }>> {
+  mapping?: ColumnMapping | null,
+): Promise<Result<StageOutcome>> {
   let parsed;
   try {
     parsed = await parseWorkbook(buffer);
@@ -129,14 +151,19 @@ export async function createStagedBatchFromWorkbook(
       error: `That file could not be read as a spreadsheet: ${(e as Error).message}`,
     };
   }
-  return stageParsedRows(family, filename, parsed.rows);
+  return stageParsedRows(family, filename, parsed.rows, Object.keys(parsed.rows[0] ?? {}), mapping ?? null);
 }
+
+/** Rows written per insert: one request for a 20,000-row file was too large to send. */
+const INSERT_CHUNK = 1000;
 
 async function stageParsedRows(
   family: EntryFamily,
   filename: string | null,
   parsed: Record<string, string>[],
-): Promise<Result<{ batchId: string; rows: number; needsReview: number }>> {
+  headers: string[],
+  mapping: ColumnMapping | null,
+): Promise<Result<StageOutcome>> {
   const ctx = await resolveContext();
   if (!ctx.ok) return ctx;
 
@@ -145,12 +172,37 @@ async function stageParsedRows(
     return { ok: false, status: 400, error: 'That file has a header row and no data rows.' };
   }
 
+  // A file in BROC's own template goes straight through. Anything else is
+  // matched to BROC's fields first, by a person, and staged on a second pass.
+  if (!mapping && needsMapping(headers, family, HEADER_ALIASES)) {
+    return { ok: true, data: describeFileForMapping(family, headers, parsed) };
+  }
+
   const staging: StagingContext = {
     family,
     siteIdByName: ctx.data.siteIdByName,
     catalog: ctx.data.catalog,
   };
-  const staged = parsed.map((r, i) => stageRow(i + 1, r, staging));
+
+  let staged: StagedRow[];
+  if (mapping) {
+    const problems = mappingProblems(mapping, headers, family);
+    if (problems.length) return { ok: false, status: 400, error: problems[0] };
+    const mapped = applyMapping(parsed, mapping, family);
+    if (mapped.length === 0) return { ok: false, status: 400, error: 'Read that way, the file has no figures to import.' };
+    staged = mapped.map((m, i) => {
+      const row = stageRow(i + 1, m.values, staging);
+      // Review shows what the file said; the trail records each conversion as
+      // a change nobody confirmed, like every other automatic adjustment.
+      row.raw = { ...m.fileValues, file_row: String(m.sourceLine) };
+      row.adjustments.push(...m.conversions.map((c) => ({
+        field: c.field, from: c.from || null, to: c.to, reason: c.reason, requiresConfirmation: false,
+      })));
+      return row;
+    });
+  } else {
+    staged = parsed.map((r, i) => stageRow(i + 1, r, staging));
+  }
 
   const { data: batch, error: batchError } = await supabase
     .from('import_batches')
@@ -161,6 +213,7 @@ async function stageParsedRows(
       status: 'draft',
       row_count: staged.length,
       uploaded_by: ctx.data.userId,
+      column_mapping: mapping ? { ...mapping, description: describeMapping(mapping) } : null,
     })
     .select('id')
     .single();
@@ -169,23 +222,24 @@ async function stageParsedRows(
     return { ok: false, status: 500, error: batchError?.message ?? 'Could not create the batch.' };
   }
 
-  const { error: rowsError } = await supabase.from('import_batch_rows').insert(
-    staged.map((r) => ({
-      batch_id: batch.id,
-      organization_id: ctx.data.organizationId,
-      line_number: r.lineNumber,
-      raw: r.raw,
-      resolved: toJson(r),
-      status: r.status,
-      error: r.error,
-    })),
-  );
-
-  if (rowsError) {
-    // Leaving a batch with no rows behind would show as an empty review screen
-    // with no explanation, so take it back out.
-    await supabase.from('import_batches').delete().eq('id', batch.id);
-    return { ok: false, status: 500, error: rowsError.message };
+  for (let i = 0; i < staged.length; i += INSERT_CHUNK) {
+    const { error: rowsError } = await supabase.from('import_batch_rows').insert(
+      staged.slice(i, i + INSERT_CHUNK).map((r) => ({
+        batch_id: batch.id,
+        organization_id: ctx.data.organizationId,
+        line_number: r.lineNumber,
+        raw: r.raw,
+        resolved: toJson(r),
+        status: r.status,
+        error: r.error,
+      })),
+    );
+    if (rowsError) {
+      // Leaving a batch with no rows, or some of them, behind would show as a
+      // review screen with no explanation, so take it back out (rows cascade).
+      await supabase.from('import_batches').delete().eq('id', batch.id);
+      return { ok: false, status: 500, error: rowsError.message };
+    }
   }
 
   // Machine-proposed values are logged at staging time, before anyone has seen
@@ -196,10 +250,35 @@ async function stageParsedRows(
   return {
     ok: true,
     data: {
+      kind: 'staged',
       batchId: batch.id,
       rows: staged.length,
       needsReview: staged.filter((r) => !isCommittable(r)).length,
     },
+  };
+}
+
+/** What the matching screen needs: headers, a short preview, a first guess, and what the dates say. */
+function describeFileForMapping(family: EntryFamily, headers: string[], rows: Record<string, string>[]): StageOutcome {
+  const short = (v: string) => (v.length > 80 ? `${v.slice(0, 77)}...` : v);
+  const dates: Record<string, { order: DateOrder | 'unknown'; ambiguous: boolean }> = {};
+  for (const h of headers) {
+    const values = rows.map((r) => r[h] ?? '').filter((v) => v.trim() !== '');
+    if (values.length === 0) continue;
+    const readable = values.filter((v) => parseDate(v, 'mdy') !== null || parseDate(v, 'dmy') !== null).length;
+    // A column of plain numbers can look like spreadsheet day numbers; only a
+    // column that is mostly something else date-shaped counts.
+    if (readable / values.length >= 0.8 && !values.every((v) => /^\d+(\.\d+)?$/.test(v.trim()))) {
+      dates[h] = { order: detectDateOrder(values), ambiguous: hasAmbiguousDates(values) };
+    }
+  }
+  return {
+    kind: 'needs_mapping',
+    headers,
+    sample: rows.slice(0, 5).map((r) => Object.fromEntries(headers.map((h) => [h, short(r[h] ?? '')]))),
+    suggestion: suggestMapping(headers, family),
+    dates,
+    rowCount: rows.length,
   };
 }
 

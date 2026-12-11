@@ -68,7 +68,7 @@ describe('install.sql', () => {
     const rows = res[res.length - 1].rows as Array<Record<string, unknown>>;
     const failed = rows.filter((r) => Object.values(r).includes('FAIL'));
     expect(failed).toEqual([]);
-    expect(rows.length).toBeGreaterThanOrEqual(48);
+    expect(rows.length).toBeGreaterThanOrEqual(49);
   });
 
   it('records every migration with the checksum deploy/migrate.sh uses, so migrate.sh skips them all', async () => {

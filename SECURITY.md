@@ -154,6 +154,13 @@ and the regulatory watch may only *propose* changes — it cannot set confidence
 ratings, verification dates, or sources, and every proposal requires human
 review before it lands.
 
+One task takes its content from the browser rather than the server:
+suggesting which column of an imported file holds which field. It sends the
+file's column names and up to three values from each unmatched column, only
+when a person clicks *Suggest with AI*, and the answer is reduced to field →
+column pairs naming real fields and the columns sent, so the route cannot be
+used to relay arbitrary text to the model and read the reply.
+
 If you turn it on, you are sending the data in those tasks to whichever
 provider you configured. That is your decision to make and your DPA to hold.
 

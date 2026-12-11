@@ -3,6 +3,7 @@ import { DataEntryClient } from './DataEntryClient';
 import { resolveScope, applyScope } from '@/lib/scope-filter';
 import { evidenceOrganizationId, loadEvidenceCountsFor } from '@/lib/evidence';
 import { loadPeriods } from '@/lib/period-close';
+import { getAiStatus } from '@/lib/ai';
 
 export default async function DataPage({
   searchParams,
@@ -76,6 +77,7 @@ export default async function DataPage({
       initialEvidenceCounts={evidenceCounts}
       closedYears={periods.closed}
       fyStart={periods.fyStart}
+      aiEnabled={getAiStatus().enabled}
     />
   );
 }

@@ -43,6 +43,8 @@ interface Props {
   /** Closed reporting years and the month the year starts: entries in them are locked. */
   closedYears: number[];
   fyStart: number;
+  /** Whether the import dialog may offer AI column suggestions. */
+  aiEnabled?: boolean;
 }
 
 /**
@@ -65,7 +67,7 @@ function methodLabel(e: { scope: string; accounting_method: string; scope2_marke
 
 export function DataEntryClient({
   sites, initialEmissions, initialEhsEntries, refrigerantFactors,
-  organizationId, userRole, initialEvidenceCounts, dateFrom, dateTo, rowLimit, closedYears, fyStart,
+  organizationId, userRole, initialEvidenceCounts, dateFrom, dateTo, rowLimit, closedYears, fyStart, aiEnabled = false,
 }: Props) {
   const router = useRouter();
   const pathname = usePathname();
@@ -544,7 +546,7 @@ export function DataEntryClient({
         sites={sites}
         onSaved={(entry) => setEhsEntries((prev) => [entry as (typeof prev)[number], ...prev])}
       />
-      <ImportDialog open={importOpen} onClose={() => setImportOpen(false)} />
+      <ImportDialog open={importOpen} onClose={() => setImportOpen(false)} aiEnabled={aiEnabled} />
       <CorrectEntryDialog
         table={correcting?.table ?? 'emission_entries'}
         entry={correcting?.entry ?? null}

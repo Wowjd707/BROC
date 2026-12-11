@@ -19,7 +19,7 @@ export default async function ImportReviewPage({ params }: { params: Promise<{ b
 
   const { data: batch } = await supabase
     .from('import_batches')
-    .select('id, family, filename, status, row_count, committed_count, created_at')
+    .select('id, family, filename, status, row_count, committed_count, created_at, column_mapping')
     .eq('id', batchId)
     .single();
 
@@ -58,6 +58,10 @@ export default async function ImportReviewPage({ params }: { params: Promise<{ b
         status: batch.status,
         rowCount: batch.row_count,
         committedCount: batch.committed_count,
+        // Set when the file was not in the template and its columns were matched (056).
+        mappingDescription: Array.isArray((batch.column_mapping as { description?: unknown } | null)?.description)
+          ? ((batch.column_mapping as { description: unknown[] }).description.filter((d): d is string => typeof d === 'string'))
+          : null,
       }}
       columns={FAMILY_COLUMNS[family]}
       rows={(rows ?? []).map((r) => ({

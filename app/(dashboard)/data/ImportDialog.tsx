@@ -7,10 +7,14 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { headersFor, type EntryFamily } from '@/lib/staged-import-core';
 import { Upload, Download, FileSpreadsheet } from 'lucide-react';
+import { ColumnMatcher, type MappingInfo } from './ColumnMatcher';
+import type { ColumnMapping } from '@/lib/column-mapping-core';
 
 interface Props {
   open: boolean;
   onClose: () => void;
+  /** Offer AI suggestions when matching an unfamiliar file's columns. */
+  aiEnabled?: boolean;
 }
 
 /**
@@ -29,7 +33,7 @@ const FAMILIES: { value: EntryFamily; label: string; hint: string }[] = [
   { value: 'governance', label: 'Governance', hint: 'Board composition, ethics and grievance metrics' },
 ];
 
-export function ImportDialog({ open, onClose }: Props) {
+export function ImportDialog({ open, onClose, aiEnabled = false }: Props) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [family, setFamily] = useState<EntryFamily>('emissions');
@@ -38,9 +42,11 @@ export function ImportDialog({ open, onClose }: Props) {
   const [workbook, setWorkbook] = useState('');
   const [staging, setStaging] = useState(false);
   const [error, setError] = useState('');
+  // Set when the file is not in BROC's template: its columns are matched first.
+  const [matching, setMatching] = useState<MappingInfo | null>(null);
 
   function reset() {
-    setFileName(''); setCsv(''); setWorkbook(''); setError('');
+    setFileName(''); setCsv(''); setWorkbook(''); setError(''); setMatching(null);
     if (fileRef.current) fileRef.current.value = '';
   }
 
@@ -73,19 +79,16 @@ export function ImportDialog({ open, onClose }: Props) {
     window.location.assign(`/api/imports/template?family=${family}`);
   }
 
-  async function stage() {
+  async function stage(mapping?: ColumnMapping) {
     if (!csv.trim() && !workbook) { setError('Choose a file first.'); return; }
     setStaging(true);
     setError('');
 
+    const file = workbook ? { workbook } : { csv };
     const res = await fetch('/api/imports/stage', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(
-        workbook
-          ? { family, filename: fileName, workbook }
-          : { family, filename: fileName, csv },
-      ),
+      body: JSON.stringify({ family, filename: fileName, ...file, ...(mapping ? { mapping } : {}) }),
     });
 
     setStaging(false);
@@ -97,7 +100,12 @@ export function ImportDialog({ open, onClose }: Props) {
       return;
     }
 
-    const { batchId } = await res.json();
+    const data = await res.json();
+    if (data.kind === 'needs_mapping') {
+      setMatching({ headers: data.headers, sample: data.sample, suggestion: data.suggestion, dates: data.dates, rowCount: data.rowCount });
+      return;
+    }
+    const { batchId } = data;
     close();
     // Nothing has been written yet — the review screen is where it is decided.
     router.push(`/data/import/${batchId}`);
@@ -107,10 +115,18 @@ export function ImportDialog({ open, onClose }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) close(); }}>
-      <DialogContent>
+      <DialogContent className={matching ? 'sm:max-w-2xl' : undefined}>
         <DialogHeader>
-          <DialogTitle>Bulk import metrics data</DialogTitle>
+          <DialogTitle>{matching ? `Match the columns in ${fileName}` : 'Bulk import metrics data'}</DialogTitle>
         </DialogHeader>
+
+        {matching ? (
+          <>
+            <ColumnMatcher family={family} info={matching} aiEnabled={aiEnabled} busy={staging}
+              onBack={() => { setMatching(null); setError(''); }} onConfirm={(m) => stage(m)} />
+            {error && <p className="text-sm text-red-600">{error}</p>}
+          </>
+        ) : (<>
 
         <div className="space-y-4 py-2 text-sm">
           <div className="space-y-1.5">
@@ -127,7 +143,8 @@ export function ImportDialog({ open, onClose }: Props) {
           </div>
 
           <p className="text-gray-600">
-            Nothing is saved yet. The file is checked and held for review, and you confirm
+            Another tool&rsquo;s export works too: if the file is not in the template, you match its
+            columns to BROC&rsquo;s fields next. Nothing is saved yet: the file is checked and held for review, and you confirm
             anything it could not work out before a single row is written.
           </p>
 
@@ -151,7 +168,7 @@ export function ImportDialog({ open, onClose }: Props) {
             <input ref={fileRef} type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" onChange={onFile} className="hidden" id="import-file" />
             <label htmlFor="import-file" className="cursor-pointer inline-flex flex-col items-center gap-1.5 text-gray-500">
               <Upload size={22} />
-              <span className="text-sm">{fileName || 'Choose your filled-in file'}</span>
+              <span className="text-sm">{fileName || 'Choose your filled-in template, or any spreadsheet'}</span>
             </label>
           </div>
 
@@ -176,10 +193,11 @@ export function ImportDialog({ open, onClose }: Props) {
 
         <DialogFooter>
           <Button variant="outline" onClick={close}>Cancel</Button>
-          <Button onClick={stage} disabled={staging || (!csv && !workbook)}>
+          <Button onClick={() => stage()} disabled={staging || (!csv && !workbook)}>
             {staging ? 'Checking…' : 'Check and review'}
           </Button>
         </DialogFooter>
+        </>)}
       </DialogContent>
     </Dialog>
   );

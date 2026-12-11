@@ -128,7 +128,7 @@ export const COLUMN_LABELS: Record<string, string> = {
  * import with no category — no error, because the field is optional. The same
  * trap `import-core.ts` carries, for the same reason.
  */
-const HEADER_ALIASES: Record<string, string> = {
+export const HEADER_ALIASES: Record<string, string> = {
   scope_1_category: 'scope1_category',
   date: 'entry_date',
   site_name: 'site',

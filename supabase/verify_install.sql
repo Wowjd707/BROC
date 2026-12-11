@@ -496,6 +496,13 @@ checks(sort_key, check_name, status, detail) AS (
                   AND c.relname IN ('cbam_certificate_transactions', 'cbam_holding_checks')) = 2
       THEN 'PASS' ELSE 'FAIL' END,
     'The Certificates tab on the CBAM page reads these. Re-apply 054 if this fails.'
+
+  UNION ALL SELECT 49, 'Imports keep how a file''s columns were read',
+    CASE WHEN EXISTS (SELECT 1 FROM information_schema.columns
+                       WHERE table_schema = 'public' AND table_name = 'import_batches'
+                         AND column_name = 'column_mapping')
+      THEN 'PASS' ELSE 'FAIL' END,
+    'Without 056, importing a file that is not in BROC''s template fails when it is staged. Re-apply 056 if this fails.'
 )
 
 SELECT

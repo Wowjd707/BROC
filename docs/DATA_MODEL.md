@@ -370,6 +370,14 @@ INSERT policies exist and UPDATE and DELETE deliberately do not. `raw` never
 changes after insert, so `resolved` minus `raw` is always explained by the
 adjustment rows — that invariant is the whole design.
 
+`column_mapping` *(056)* records how a file that is not in BROC's template
+was read: which column fed which field, values set for every row, the
+one-column-per-month layout, the date order and decimal mark, and whether the
+matches were proposed by name, by AI or by a person (with a plain-language
+description). NULL for a template file. Each date and number converted on the
+way in is also an `auto` row in `import_row_adjustments`, and each staged row's
+`raw` keeps the file's own value and its `file_row`.
+
 `commit_started_at` *(053)* is the commit's claim on the batch. `commitBatch()`
 sets it in one conditional update before writing anything, so two commits at
 once (a double click, a retry) cannot both write every row. A claim older than
@@ -862,6 +870,7 @@ date it was last verified.
 | 053 | Fixes from the December review: `cbam_supplier_factors` UPDATE gets a `WITH CHECK` and may not name another organization's supplier; `delete_business_metric_value()` (a business metric figure could not be deleted before); `import_batches.commit_started_at`, so a batch is committed once |
 | 054 | CBAM certificates: `cbam_certificate_transactions` (bought, surrendered, repurchased, cancelled, per emissions year) and `cbam_holding_checks` (the registry's quarter-end figure); capability map description |
 | 055 | EUDR tracker entry rewritten from the texts as of 8 December 2026 (Delegated Regulation (EU) 2026/2102 in force), only where it still holds the 024 seed wording; feed entry for the amendment |
+| 056 | `import_batches.column_mapping`: how a file not in BROC's template was read (column matches, values set for every row, month columns, date order, decimal mark, who proposed it), kept with the batch |
 
 ## Applying migrations
 

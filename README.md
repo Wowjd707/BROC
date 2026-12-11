@@ -175,6 +175,11 @@ see [`CONTRIBUTING.md`](CONTRIBUTING.md).
   AIB 2023 residual mixes, IPCC AR6), checked against their publications, plus
   org-scoped, effective-dated custom overrides, entered singly or bulk-loaded
   from CSV.
+- **Bringing your history in** — bulk import from BROC's template, or from
+  another tool's export as it is: match its columns to BROC's fields (by name,
+  or with an AI suggestion if the AI layer is on), with dates, number formats
+  and one-column-per-month layouts converted. Every row is reviewed before it
+  is written, and every conversion is recorded.
 - **Water & waste (EHS)** — entry, normalization, water withdrawal, discharge
   and consumption, diversion rate, recycling streams.
 
@@ -315,7 +320,7 @@ cp .env.example .env.local
 
 On a new, empty Supabase project, the quickest way is one paste: open the SQL
 editor, paste the whole of `supabase/install.sql`, and run it. It holds every
-migration (**001–055**) in order, runs as one transaction, refuses to run on a
+migration (**001–056**) in order, runs as one transaction, refuses to run on a
 database that already has BROC, and records what it applied so later upgrades
 know where you are.
 
@@ -466,7 +471,7 @@ lib/                     business logic + Supabase clients (~53 modules)
   supabase/              client/server/service clients + generated types
   *-core.ts              pure, I/O-free logic with paired *-core.test.ts
 supabase/
-  migrations/            001–055, numbered SQL (source of truth for schema)
+  migrations/            001–056, numbered SQL (source of truth for schema)
   install.sql            all migrations as one file, for an empty database (generated)
   seed.sql               standalone demo org
   seed_demo.sql          demo data for your existing org (recommended)

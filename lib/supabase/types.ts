@@ -1517,6 +1517,7 @@ export type Database = {
       }
       import_batches: {
         Row: {
+          column_mapping: Json | null
           commit_started_at: string | null
           committed_at: string | null
           committed_count: number
@@ -1530,6 +1531,7 @@ export type Database = {
           uploaded_by: string | null
         }
         Insert: {
+          column_mapping?: Json | null
           commit_started_at?: string | null
           committed_at?: string | null
           committed_count?: number
@@ -1543,6 +1545,7 @@ export type Database = {
           uploaded_by?: string | null
         }
         Update: {
+          column_mapping?: Json | null
           commit_started_at?: string | null
           committed_at?: string | null
           committed_count?: number
