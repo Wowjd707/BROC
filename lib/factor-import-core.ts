@@ -121,3 +121,40 @@ export function mapFactorCsvRow(row: Record<string, string>): FactorRowResult {
     },
   };
 }
+
+// ─── Duplicates ──────────────────────────────────────────────────────────────
+
+type WindowRow = Pick<MappedFactorRow, 'category_number' | 'method' | 'activity_key' | 'region' | 'effective_from'>;
+
+/** Identity of one factor window in the library. */
+export function factorWindowKey(r: WindowRow): string {
+  return [r.category_number, r.method, r.activity_key.trim().toLowerCase(), (r.region ?? '').trim().toUpperCase(), r.effective_from].join('|');
+}
+
+/**
+ * Rows that would duplicate a factor already in the library, or another row of
+ * the same file: same category, method, key, region and start date. Loading a
+ * library twice would otherwise list every factor twice, and which copy an
+ * entry used would come down to chance. A new edition is loaded with a later
+ * effective_from, which is not a duplicate.
+ */
+export function duplicateFactorRows(
+  rows: WindowRow[],
+  existing: WindowRow[],
+): { line: number; message: string }[] {
+  const have = new Set(existing.map(factorWindowKey));
+  const firstInFile = new Map<string, number>();
+  const out: { line: number; message: string }[] = [];
+  rows.forEach((r, i) => {
+    const k = factorWindowKey(r);
+    const line = i + 1;
+    if (have.has(k)) {
+      out.push({ line, message: `Already in your library: category ${r.category_number}, ${r.method}, ${r.activity_key} from ${r.effective_from}. To replace it, load the new edition with a later effective_from.` });
+    } else if (firstInFile.has(k)) {
+      out.push({ line, message: `Repeats line ${firstInFile.get(k)}: the same factor and start date appear twice in this file.` });
+    } else {
+      firstInFile.set(k, line);
+    }
+  });
+  return out;
+}

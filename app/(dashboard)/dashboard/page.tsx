@@ -5,6 +5,7 @@ import { resolveScope, applyScope } from '@/lib/scope-filter';
 import { activeOrg } from '@/lib/active-org';
 import { fetchAll } from '@/lib/fetch-all';
 import type { ConsolidationApproach } from '@/lib/consolidation-core';
+import { gettingStartedSteps, showGettingStarted } from '@/lib/getting-started-core';
 
 export default async function DashboardPage({
   searchParams,
@@ -19,7 +20,7 @@ export default async function DashboardPage({
 
   const { data: userProfile } = await supabase
     .from('users')
-    .select('organization_id, organizations!users_organization_id_fkey(reporting_year_start, name, consolidation_approach), active_organization:organizations!users_active_organization_id_fkey(reporting_year_start, name, consolidation_approach)')
+    .select('organization_id, role, organizations!users_organization_id_fkey(reporting_year_start, name, consolidation_approach), active_organization:organizations!users_active_organization_id_fkey(reporting_year_start, name, consolidation_approach)')
     .eq('id', user.id)
     .single();
 
@@ -80,8 +81,31 @@ export default async function DashboardPage({
       .gte('entry_date', priorStart).lte('entry_date', priorEnd).is('deleted_at', null), scope.siteIds).order('id').range(from, to)),
   ]);
 
+  // First-run checklist: counts only, organization-wide (not the sidebar
+  // scope), and only fetched for someone who could act on it.
+  let gettingStarted = null;
+  if (userProfile?.role === 'admin' || userProfile?.role === 'editor') {
+    const count = (q: PromiseLike<{ count: number | null }>) => Promise.resolve(q).then((r) => r.count ?? 0);
+    const [siteCount, emissionCount, ehsCount, scope3Count, factorCount, memberCount, goalCount] = await Promise.all([
+      count(supabase.from('sites').select('id', { count: 'exact', head: true }).eq('is_active', true)),
+      count(supabase.from('emission_entries').select('id', { count: 'exact', head: true }).is('deleted_at', null)),
+      count(supabase.from('ehs_entries').select('id', { count: 'exact', head: true }).is('deleted_at', null)),
+      count(supabase.from('scope3_entries').select('id', { count: 'exact', head: true }).is('deleted_at', null)),
+      count(supabase.from('scope3_factors').select('id', { count: 'exact', head: true }).eq('is_active', true)),
+      count(supabase.from('users').select('id', { count: 'exact', head: true })),
+      count(supabase.from('goals').select('id', { count: 'exact', head: true })),
+    ]);
+    const steps = gettingStartedSteps({
+      sites: siteCount, entries: emissionCount + ehsCount + scope3Count,
+      scope3Factors: factorCount, members: memberCount, goals: goalCount,
+    });
+    if (showGettingStarted(steps, userProfile.role)) gettingStarted = steps;
+  }
+
   return (
     <DashboardClient
+      gettingStarted={gettingStarted}
+      orgKey={userProfile?.organization_id ?? 'org'}
       // Not a made-up name: organizations.name is NOT NULL, so a missing value
       // here means the embed or the profile did not resolve. See SidebarLayout.
       orgName={org?.name ?? 'Organization unavailable'}

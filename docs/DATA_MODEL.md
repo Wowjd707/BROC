@@ -400,8 +400,14 @@ category's typical calculation methods for UI guidance.
 **Ships empty, by design.** Scope 3 factor sets (EPA Supply Chain / USEEIO
 spend-based factors, DEFRA travel and freight factors, EPA WARM waste factors,
 ecoinvent) are large, revised annually, and carry differing licence terms, so
-the platform does not bundle them. Each organization loads the library it is
-licensed for, via CSV import. Rows are org-scoped and effective-dated, and a
+none is loaded into the database. Each organization loads the library it is
+licensed for, via CSV import. Ready-to-import files for openly licensed sets
+are in `factor-packs/`: US spend-based factors for Categories 1 and 2
+(`useeio-sef-1.4.0/scope3-factors.csv`) and UK Government travel, hotel,
+freight and waste factors for Categories 4–7 and 9
+(`defra-2026/scope3-factors.csv`). The import refuses a row
+that duplicates one already loaded (same category, method, key, region and
+start date), so a library cannot be loaded twice by accident. Rows are org-scoped and effective-dated, and a
 cited `factor_source` and `data_year` are **required** — the same rule as the
 Scope 1/2 reference tables, so no reported number traces back to an uncited
 value. Keyed by `category_number` + `method` + `activity_key` (a NAICS code,

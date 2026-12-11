@@ -30,12 +30,23 @@ deploying organization from sources it is licensed to use. Some public factor
 sets (DEFRA, EPA, IEA and others) carry their own terms, and those terms travel
 with the data, not with this software.
 
-One factor pack is included, in factor-packs/defra-2026/:
+Two factor packs are included.
+
+In factor-packs/useeio-sef-1.4.0/:
+
+  Supply Chain Greenhouse Gas Emission Factors for U.S. Commodities, v1.4.0.
+  Cornerstone Sustainability Data Initiative, 2025. DOI 10.5281/zenodo.17202747.
+  Licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+  Changed: restated in BROC's Scope 3 import format for Categories 1 and 2;
+  values unchanged.
+
+In factor-packs/defra-2026/:
 
   Contains public sector information licensed under the Open Government
   Licence v3.0. UK Government GHG Conversion Factors for Company Reporting,
-  2026, Department for Energy Security and Net Zero. Modified: factors
-  published per kWh (gross CV) are restated per MMBtu.
+  2026, Department for Energy Security and Net Zero. Modified: Scope 1 fuel
+  factors published per kWh (gross CV) are restated per MMBtu; Scope 3
+  factors are restated in BROC's import format with values unchanged.
 
 Typeface
 

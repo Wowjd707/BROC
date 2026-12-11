@@ -30,6 +30,8 @@ import {
 import { waterWithdrawal, waterClassOf } from '@/lib/water-core';
 import { SCOPE1_CATEGORY_LABELS } from '@/lib/emission-factor-types';
 import { TrendingDown, TrendingUp, Minus, Info, ArrowUpRight } from 'lucide-react';
+import { GettingStarted } from './GettingStarted';
+import type { GettingStartedStep } from '@/lib/getting-started-core';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -80,6 +82,10 @@ interface RegulatoryMilestone {
 }
 
 interface Props {
+  /** First-run checklist steps, or null when it should not show. */
+  gettingStarted: GettingStartedStep[] | null;
+  /** Keys the checklist's "hide" in this browser to the organization. */
+  orgKey: string;
   orgName: string;
   scopeLabel: string;
   /** True when a site/business-unit filter is narrowing the inventory figures. */
@@ -229,7 +235,7 @@ export function DashboardClient({
   orgName, scopeLabel, scopeIsFiltered, consolidationApproach, currentYear, priorYear, fyStart,
   curEmissions: rawCurEmissions, priorEmissions: rawPriorEmissions, curEhs, priorEhs,
   sites, goals, projects, activeSurveys, invitations,
-  curScope3, priorScope3, regulatoryMilestones,
+  curScope3, priorScope3, regulatoryMilestones, gettingStarted, orgKey,
 }: Props) {
   const { units } = useUnits();
   const [scope2Method, setScope2Method] = useState<'location_based' | 'market_based'>('location_based');
@@ -587,6 +593,8 @@ export function DashboardClient({
           </div>
         </div>
       </div>
+
+      {gettingStarted && <GettingStarted steps={gettingStarted} orgKey={orgKey} />}
 
       {/* ── Regulatory deadlines ──────────────────────────────────────────
           A cross-link, not a copy of the tracker. The dashboard is where

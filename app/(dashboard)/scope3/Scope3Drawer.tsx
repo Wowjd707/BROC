@@ -287,6 +287,14 @@ export function Scope3Drawer({
                 <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                   No factors loaded for category {catNum}. Import a factor library, or switch to
                   supplier-specific and cite the source.
+                  {[1, 2].includes(catNum) && (
+                    <> BROC includes ready-to-import US spend-based factors for Categories 1 and 2:{' '}
+                    <span className="font-mono">factor-packs/useeio-sef-1.4.0/scope3-factors.csv</span>.</>
+                  )}
+                  {[4, 5, 6, 7, 9].includes(catNum) && (
+                    <> BROC includes ready-to-import UK Government factors for this category (travel, hotel stays,
+                    freight, waste):{' '}<span className="font-mono">factor-packs/defra-2026/scope3-factors.csv</span>.</>
+                  )}
                 </p>
               ) : (
                 <Select value={factorId} onValueChange={changeFactor}>

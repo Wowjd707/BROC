@@ -64,6 +64,39 @@ sits within 15% of the EPA factor for the same fuel.
   "outside of scopes" CO2 from the bio portion be reported separately. That
   figure is on the full set's *Outside of scopes* sheet and is not in this pack.
 
+## Scope 3: scope3-factors.csv
+
+643 rows for BROC's Scope 3 library (Scope 3 → Import factors), copied
+exactly from the flat file (15 significant digits, no conversion):
+
+| BROC category | What | Unit | Method | Rows |
+|---|---|---|---|---|
+| 6 Business travel | Flights by haul and class, with and without RF | passenger-km | distance_based | 28 |
+| 6 | Rail, bus, coach, taxi, ferry | passenger-km | distance_based | 13 |
+| 6 | Cars and other vehicles, per vehicle | km | distance_based | 80 |
+| 6 | Hotel stays by country | nights | average_data | 39 |
+| 7 Employee commuting | Rail, bus, coach, taxi; cars per vehicle | passenger-km, km | distance_based | 90 |
+| 4 Upstream and 9 Downstream transport | Vans, HGVs (by laden), rail, cargo ship, tanker, air freight | tonne-km | distance_based | 127 each |
+| 5 Waste | By material and disposal route | tonnes | waste_type_specific | 139 |
+
+- **Keys** join DESNZ's Level 2–4 and column text, e.g. `Flights · Long-haul,
+  to/from UK · Economy class · With RF`; per-vehicle rows end
+  `(per vehicle-km)` so a taxi per passenger-km and per vehicle-km stay
+  distinct. Search for them by any word in the Scope 3 form.
+- **Blank cells are skipped, never read as zero.** DESNZ leaves a cell blank
+  where it publishes no factor (some hotel countries, vehicle types, waste
+  routes): 285 such cells.
+- **Radiative forcing:** each flight comes with and without RF. Choose one
+  basis and state it in your basis of preparation.
+- **Not included:** well-to-tank factors, which DESNZ publishes separately
+  (the WTT tables), and material-use factors. Add them yourself if your
+  boundary needs them.
+- **Checked:** all 643 rows were compared with a separate read of the flat
+  file (0 differences), and a 12-row sample across every table (air, land,
+  hotel, freight, waste) was compared with the full-set workbook (all equal).
+  `tests/defra-pack.test.ts` loads the file through the Scope 3 importer and
+  checks every unit is one BROC's calculator can match an activity to.
+
 ## Grid electricity and heat
 
 BROC keys these by site, so they are not in the committed file. Build them for

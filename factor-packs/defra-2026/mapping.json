@@ -1,5 +1,5 @@
 {
-  "_comment": "Built from the revised flat file (version 1.2, July 2026). Each key_map entry must match exactly one row or the build stops; see ATTRIBUTION.md for why each fuel maps where it does and which DEFRA fuels are deliberately left out.",
+  "_comment": "Built from the revised flat file (version 1.2, July 2026). Fuel groups write factors.csv (Scope 1/2 custom factors); scope3 groups write scope3-factors.csv (Scope 3 library). Each key_map entry must match exactly one row or the build stops; see ATTRIBUTION.md.",
   "source_file": "ghg-conversion-factors-2026-flat-format-revised.xlsx",
   "source_url": "https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2026",
   "retrieved": "2026-12-10",
@@ -78,6 +78,248 @@
       "source_unit": "kwh",
       "factor_source": "DESNZ 2026 GHG Conversion Factors, Heat and steam, District heat and steam, kg CO2e/kWh",
       "note": "UK average for purchased heat and steam; replace with the supplier's own factor where you have one"
+    },
+    {
+      "category": "scope3",
+      "category_number": 6,
+      "method": "distance_based",
+      "activity_unit": "passenger-km",
+      "region": "",
+      "sheet": "Factors by Category",
+      "header_row": 6,
+      "key_column": [
+        "Level 2",
+        "Level 3",
+        "Level 4",
+        "Column Text"
+      ],
+      "value_column": "GHG Conversion Factor 2026",
+      "filters": {
+        "Scope": "Scope 3",
+        "Level 1": "Business travel- air",
+        "UOM": "passenger.km",
+        "GHG/Unit": "kg CO2e"
+      },
+      "factor_source": "DESNZ 2026 GHG Conversion Factors, Business travel- air, kg CO2e per passenger.km",
+      "note": "Choose a With RF factor to include aviation's non-CO2 effects (radiative forcing) or Without RF to leave them out, and say which in your basis of preparation. Excludes well-to-tank emissions."
+    },
+    {
+      "category": "scope3",
+      "category_number": 6,
+      "method": "distance_based",
+      "activity_unit": "passenger-km",
+      "region": "",
+      "sheet": "Factors by Category",
+      "header_row": 6,
+      "key_column": [
+        "Level 2",
+        "Level 3",
+        "Level 4",
+        "Column Text"
+      ],
+      "value_column": "GHG Conversion Factor 2026",
+      "filters": {
+        "Scope": "Scope 3",
+        "Level 1": "Business travel- land",
+        "UOM": "passenger.km",
+        "GHG/Unit": "kg CO2e"
+      },
+      "factor_source": "DESNZ 2026 GHG Conversion Factors, Business travel- land, kg CO2e per passenger.km",
+      "note": "Excludes well-to-tank emissions (published separately by DESNZ)."
+    },
+    {
+      "category": "scope3",
+      "category_number": 6,
+      "method": "distance_based",
+      "activity_unit": "passenger-km",
+      "region": "",
+      "sheet": "Factors by Category",
+      "header_row": 6,
+      "key_column": [
+        "Level 2",
+        "Level 3",
+        "Level 4",
+        "Column Text"
+      ],
+      "value_column": "GHG Conversion Factor 2026",
+      "filters": {
+        "Scope": "Scope 3",
+        "Level 1": "Business travel- sea",
+        "UOM": "passenger.km",
+        "GHG/Unit": "kg CO2e"
+      },
+      "factor_source": "DESNZ 2026 GHG Conversion Factors, Business travel- sea, kg CO2e per passenger.km",
+      "note": "Excludes well-to-tank emissions (published separately by DESNZ)."
+    },
+    {
+      "category": "scope3",
+      "category_number": 6,
+      "method": "distance_based",
+      "activity_unit": "km",
+      "region": "",
+      "sheet": "Factors by Category",
+      "header_row": 6,
+      "key_column": [
+        "Level 2",
+        "Level 3",
+        "Level 4",
+        "Column Text"
+      ],
+      "value_column": "GHG Conversion Factor 2026",
+      "filters": {
+        "Scope": "Scope 3",
+        "Level 1": "Business travel- land",
+        "UOM": "km",
+        "GHG/Unit": "kg CO2e"
+      },
+      "factor_source": "DESNZ 2026 GHG Conversion Factors, Business travel- land, kg CO2e per km",
+      "note": "Per vehicle-km, not per passenger. Excludes well-to-tank emissions.",
+      "key_suffix": " (per vehicle-km)"
+    },
+    {
+      "category": "scope3",
+      "category_number": 6,
+      "method": "average_data",
+      "activity_unit": "nights",
+      "region": "",
+      "sheet": "Factors by Category",
+      "header_row": 6,
+      "key_column": [
+        "Level 2",
+        "Level 3",
+        "Level 4",
+        "Column Text"
+      ],
+      "value_column": "GHG Conversion Factor 2026",
+      "filters": {
+        "Scope": "Scope 3",
+        "Level 1": "Hotel stay",
+        "UOM": "Room per night",
+        "GHG/Unit": "kg CO2e"
+      },
+      "factor_source": "DESNZ 2026 GHG Conversion Factors, Hotel stay, kg CO2e per Room per night",
+      "note": "Per room per night, by country. A country DESNZ publishes no figure for is not listed."
+    },
+    {
+      "category": "scope3",
+      "category_number": 7,
+      "method": "distance_based",
+      "activity_unit": "passenger-km",
+      "region": "",
+      "sheet": "Factors by Category",
+      "header_row": 6,
+      "key_column": [
+        "Level 2",
+        "Level 3",
+        "Level 4",
+        "Column Text"
+      ],
+      "value_column": "GHG Conversion Factor 2026",
+      "filters": {
+        "Scope": "Scope 3",
+        "Level 1": "Business travel- land",
+        "UOM": "passenger.km",
+        "GHG/Unit": "kg CO2e"
+      },
+      "factor_source": "DESNZ 2026 GHG Conversion Factors, Business travel- land, kg CO2e per passenger.km",
+      "note": "Excludes well-to-tank emissions (published separately by DESNZ)."
+    },
+    {
+      "category": "scope3",
+      "category_number": 7,
+      "method": "distance_based",
+      "activity_unit": "km",
+      "region": "",
+      "sheet": "Factors by Category",
+      "header_row": 6,
+      "key_column": [
+        "Level 2",
+        "Level 3",
+        "Level 4",
+        "Column Text"
+      ],
+      "value_column": "GHG Conversion Factor 2026",
+      "filters": {
+        "Scope": "Scope 3",
+        "Level 1": "Business travel- land",
+        "UOM": "km",
+        "GHG/Unit": "kg CO2e"
+      },
+      "factor_source": "DESNZ 2026 GHG Conversion Factors, Business travel- land, kg CO2e per km",
+      "note": "Per vehicle-km, not per passenger. Excludes well-to-tank emissions.",
+      "key_suffix": " (per vehicle-km)"
+    },
+    {
+      "category": "scope3",
+      "category_number": 4,
+      "method": "distance_based",
+      "activity_unit": "tonne-km",
+      "region": "",
+      "sheet": "Factors by Category",
+      "header_row": 6,
+      "key_column": [
+        "Level 2",
+        "Level 3",
+        "Level 4",
+        "Column Text"
+      ],
+      "value_column": "GHG Conversion Factor 2026",
+      "filters": {
+        "Scope": "Scope 3",
+        "Level 1": "Freighting goods",
+        "UOM": "tonne.km",
+        "GHG/Unit": "kg CO2e"
+      },
+      "factor_source": "DESNZ 2026 GHG Conversion Factors, Freighting goods, kg CO2e per tonne.km",
+      "note": "Per tonne of goods carried one km. Excludes well-to-tank emissions."
+    },
+    {
+      "category": "scope3",
+      "category_number": 9,
+      "method": "distance_based",
+      "activity_unit": "tonne-km",
+      "region": "",
+      "sheet": "Factors by Category",
+      "header_row": 6,
+      "key_column": [
+        "Level 2",
+        "Level 3",
+        "Level 4",
+        "Column Text"
+      ],
+      "value_column": "GHG Conversion Factor 2026",
+      "filters": {
+        "Scope": "Scope 3",
+        "Level 1": "Freighting goods",
+        "UOM": "tonne.km",
+        "GHG/Unit": "kg CO2e"
+      },
+      "factor_source": "DESNZ 2026 GHG Conversion Factors, Freighting goods, kg CO2e per tonne.km",
+      "note": "Per tonne of goods carried one km. Excludes well-to-tank emissions."
+    },
+    {
+      "category": "scope3",
+      "category_number": 5,
+      "method": "waste_type_specific",
+      "activity_unit": "tonnes",
+      "region": "",
+      "sheet": "Factors by Category",
+      "header_row": 6,
+      "key_column": [
+        "Level 2",
+        "Level 3",
+        "Level 4",
+        "Column Text"
+      ],
+      "value_column": "GHG Conversion Factor 2026",
+      "filters": {
+        "Scope": "Scope 3",
+        "Level 1": "Waste disposal",
+        "UOM": "tonnes",
+        "GHG/Unit": "kg CO2e"
+      },
+      "factor_source": "DESNZ 2026 GHG Conversion Factors, Waste disposal, kg CO2e per tonnes",
+      "note": "Per tonne of waste, by material and disposal route."
     }
   ]
 }

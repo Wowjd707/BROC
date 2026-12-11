@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mapFactorCsvRow, factorImportTemplate, FACTOR_IMPORT_COLUMNS } from './factor-import-core';
+import { mapFactorCsvRow, factorImportTemplate, FACTOR_IMPORT_COLUMNS, duplicateFactorRows } from './factor-import-core';
 import { parseCsvToObjects } from './csv';
 
 function row(overrides: Record<string, string> = {}): Record<string, string> {
@@ -107,5 +107,22 @@ describe('factorImportTemplate', () => {
     for (const r of rows) {
       expect(mapFactorCsvRow(r).ok).toBe(true);
     }
+  });
+});
+
+describe('duplicateFactorRows', () => {
+  const r = (activity_key: string, effective_from = '2024-01-01', region: string | null = 'US') =>
+    ({ category_number: 1, method: 'spend_based' as const, activity_key, region, effective_from });
+  it('refuses a row already in the library, and a row repeated in the file', () => {
+    const d = duplicateFactorRows([r('331110'), r('327310'), r('327310')], [r('331110')]);
+    expect(d.map((x) => x.line)).toEqual([1, 3]);
+    expect(d[0].message).toMatch(/Already in your library/);
+    expect(d[1].message).toMatch(/Repeats line 2/);
+  });
+  it('lets a new edition with a later start date through', () => {
+    expect(duplicateFactorRows([r('331110', '2025-01-01')], [r('331110')])).toEqual([]);
+  });
+  it('ignores case and spacing in keys and regions', () => {
+    expect(duplicateFactorRows([r(' ABC ', '2024-01-01', 'us')], [r('abc')])).toHaveLength(1);
   });
 });

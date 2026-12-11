@@ -148,7 +148,9 @@ def cmd_build(args) -> int:
             sys.exit(f"unknown category '{category}'")
         _, ws = load_sheet(src_file, group['sheet'])
         header_row = int(group.get('header_row', 1))
-        key_col = group['key_column']
+        # A key may be one column, or several joined (long layouts where a
+        # factor is identified by e.g. haul + class + with/without RF).
+        key_cols = group['key_column'] if isinstance(group['key_column'], list) else [group['key_column']]
         val_col = group['value_column']
         label_col = group.get('label_column')
         source_unit = group.get('source_unit', CATEGORY_UNIT[category])
@@ -166,7 +168,7 @@ def cmd_build(args) -> int:
                 return header.index(name)
             sys.exit(f"sheet '{group['sheet']}' has no column '{name}'. Found: {', '.join(h for h in header if h)}")
 
-        ki, vi = idx(key_col), idx(val_col)
+        kis, vi = [idx(c) for c in key_cols], idx(val_col)
         li = idx(label_col) if label_col else None
         # Long layouts: only rows matching every filter belong to this group.
         filters = [(idx(col), str(want).strip()) for col, want in (group.get('filters') or {}).items()]
@@ -182,7 +184,12 @@ def cmd_build(args) -> int:
         for raw in rows[1:]:
             if any(('' if (c >= len(raw) or raw[c] is None) else str(raw[c]).strip()) != want for c, want in filters):
                 continue
-            key = raw[ki] if ki < len(raw) else None
+            parts = [str(raw[k]).strip() for k in kis if k < len(raw) and raw[k] is not None and str(raw[k]).strip()]
+            key = ' · '.join(parts) if parts else None
+            if key and group.get('key_suffix'):
+                # Tells apart two groups that share names but not units
+                # (a taxi per passenger-km and per vehicle-km).
+                key = f"{key}{group['key_suffix']}"
             val = raw[vi] if vi < len(raw) else None
             if key is None or val is None or str(key).strip() == '':
                 skipped += 1
@@ -198,6 +205,32 @@ def cmd_build(args) -> int:
             except (TypeError, ValueError):
                 skipped += 1
                 continue
+<<<<<<< HEAD
+=======
+            label = str(raw[li]).strip() if li is not None and li < len(raw) and raw[li] is not None else ''
+            if not label and len(key_cols) > 1:
+                label = str(key)
+            if scope3:
+                # Copied exactly: a Scope 3 factor keeps the publisher's own
+                # denominator (activity_unit), so there is nothing to convert.
+                s3_rows.append({
+                    'category_number': int(group['category_number']),
+                    'method': group['method'],
+                    'activity_key': str(key).strip(),
+                    'label': label,
+                    # Exactly as published: 15 significant digits holds any
+                    # spreadsheet value without float noise or rounding.
+                    'factor_value': f"{num:.15g}",
+                    'activity_unit': group['activity_unit'],
+                    'region': group.get('region', ''),
+                    'factor_source': group_source,
+                    'data_year': data_year,
+                    'effective_from': eff_from,
+                    'effective_to': eff_to,
+                    'notes': note,
+                })
+                continue
+>>>>>>> 5f8694d (Scope 3 factor packs (UK 643, US 2,032), first-run checklist, year-end checks, review fixes)
             try:
                 converted = convert(num, category, source_unit, energy_content)
             except (ValueError, KeyError) as e:

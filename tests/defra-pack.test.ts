@@ -14,6 +14,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { bootDatabase, type Harness } from './rls-harness';
 import { parseCsvToObjects } from '@/lib/csv';
+import { mapFactorCsvRow } from '@/lib/factor-import-core';
+import { unitFamily } from '@/lib/scope3';
 import {
   buildKeyLookup,
   mapCustomFactorCsvRow,
@@ -65,5 +67,19 @@ describe('factor-packs/defra-2026', () => {
       expect(ratio, `${r.factor_key}: DESNZ ${r.co2e_factor} vs EPA ${ref}`).toBeGreaterThan(0.85);
       expect(ratio, `${r.factor_key}: DESNZ ${r.co2e_factor} vs EPA ${ref}`).toBeLessThan(1.15);
     }
+  });
+
+  it('ships a Scope 3 library file the importer and calculator both accept', () => {
+    const file = path.join(__dirname, '..', 'factor-packs', 'defra-2026', 'scope3-factors.csv');
+    const mapped = parseCsvToObjects(fs.readFileSync(file, 'utf8')).rows.map(mapFactorCsvRow);
+    expect(mapped.flatMap((r, i) => (r.ok ? [] : [`line ${i + 2}: ${r.error}`]))).toEqual([]);
+    const rows = mapped.flatMap((r) => (r.ok ? [r.row] : []));
+    expect(rows).toHaveLength(643);
+    expect(new Set(rows.map((r) => r.category_number))).toEqual(new Set([4, 5, 6, 7, 9]));
+    // Every unit must be one the Scope 3 calculator can match an activity to.
+    expect(rows.filter((r) => unitFamily(r.activity_unit) == null).map((r) => r.activity_unit)).toEqual([]);
+    expect(rows.every((r) => r.factor_value > 0)).toBe(true);
+    const air = rows.filter((r) => r.activity_key.startsWith('Flights'));
+    expect(air.every((r) => /With(out)? RF$/.test(r.activity_key))).toBe(true);
   });
 });

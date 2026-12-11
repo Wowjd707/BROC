@@ -1,0 +1,40 @@
+{
+  "_comment": "Spend-based Scope 3 factors for Categories 1 and 2, copied exactly from the CO2e sheet (with margins, i.e. purchaser price). See ATTRIBUTION.md for the licence and the price-year rule.",
+  "source_file": "SupplyChainGHGEmissionFactorsv1.4.0.xlsx",
+  "source_url": "https://zenodo.org/records/17202747",
+  "retrieved": "2026-12-11",
+  "factor_source": "Supply Chain GHG Emission Factors for U.S. Commodities v1.4.0 (Cornerstone, USEEIO), CO2e sheet, with margins",
+  "data_year": 2024,
+  "effective_from": "2024-01-01",
+  "effective_to": null,
+  "groups": [
+    {
+      "category": "scope3",
+      "category_number": 1,
+      "method": "spend_based",
+      "activity_unit": "USD",
+      "region": "US",
+      "sheet": "CO2e",
+      "header_row": 1,
+      "key_column": "2017 NAICS Code",
+      "label_column": "2017 NAICS Title",
+      "value_column": "Supply Chain Emission Factors with Margins",
+      "filters": { "GHG": "All GHGs", "Unit": "kg CO2e/2024 USD, purchaser price" },
+      "note": "kg CO2e per 2024 US dollar at purchaser price, including margins. Convert spend to 2024 dollars before entering it."
+    },
+    {
+      "category": "scope3",
+      "category_number": 2,
+      "method": "spend_based",
+      "activity_unit": "USD",
+      "region": "US",
+      "sheet": "CO2e",
+      "header_row": 1,
+      "key_column": "2017 NAICS Code",
+      "label_column": "2017 NAICS Title",
+      "value_column": "Supply Chain Emission Factors with Margins",
+      "filters": { "GHG": "All GHGs", "Unit": "kg CO2e/2024 USD, purchaser price" },
+      "note": "kg CO2e per 2024 US dollar at purchaser price, including margins. Convert spend to 2024 dollars before entering it."
+    }
+  ]
+}

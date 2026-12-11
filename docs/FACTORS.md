@@ -16,6 +16,7 @@ and record the date you checked.
 | **EPA GHG Emission Factors Hub** | US Government work, public domain | ✅ Yes | Cite version and publication year |
 | **eGRID** (US EPA) | US Government work, public domain | ✅ Yes | Cite the eGRID year — subregion factors move annually |
 | **DEFRA / UK BEIS conversion factors** | [Open Government Licence v3.0](https://www.gov.uk/government/collections/government-conversion-factors-for-company-reporting) | ✅ Yes | Attribution required; state if modified |
+| **Supply Chain GHG Emission Factors v1.4.0** (Cornerstone, USEEIO) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | ✅ Yes | Attribution and a note of changes; commercial use allowed (unlike GREET's CC BY-**NC**) |
 | **IPCC AR6 GWP values** | Cite-and-use | ✅ Yes | Already seeded |
 | **GREET** (Argonne) | **CC BY-NC 4.0**, modified | ❌ **No** | See below |
 | **IEA** emission factors | Commercial licence | ❌ No | Not redistributable |
@@ -58,12 +59,18 @@ Attribution goes in `NOTICE` and in the pack's own README:
 > Licence v3.0. UK Government GHG Conversion Factors for Company Reporting,
 > \<year\>, Department for Energy Security and Net Zero.
 
-**Shipped:** `factor-packs/defra-2026/` holds the 2026 Scope 1 fuels (eight,
-mapped to BROC's fuel keys) ready to import, plus a mapping that adds UK grid
-electricity and district heat for the sites you name. Its `ATTRIBUTION.md`
-says which fuels map where, which were left out and why, and how the numbers
-were checked. Scope 1 custom factors apply organization-wide, so read its
-"Before you load it" section first if you also report non-UK sites.
+**Shipped in `factor-packs/`** (each pack's `ATTRIBUTION.md` says what maps
+where, what was left out and why, and how the numbers were checked):
+
+- `defra-2026/factors.csv`: the 2026 UK Scope 1 fuels (eight, mapped to BROC's
+  fuel keys), plus a mapping that adds UK grid electricity and district heat
+  for the sites you name. Scope 1 custom factors apply organization-wide, so
+  read its "Before you load it" section first if you also report non-UK sites.
+- `defra-2026/scope3-factors.csv`: 643 UK Scope 3 factors (business travel,
+  hotel stays, commuting, freight and waste), copied exactly.
+- `useeio-sef-1.4.0/scope3-factors.csv`: US spend-based supply-chain factors
+  (Cornerstone/USEEIO v1.4.0, CC BY 4.0) for Categories 1 and 2. They are per
+  2024 US dollar; see its `ATTRIBUTION.md` for the price-year rule.
 
 ---
 

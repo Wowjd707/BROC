@@ -10,9 +10,11 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/toast';
-import { formatDate } from '@/lib/utils';
+import { formatDate, reportingYearRange } from '@/lib/utils';
+import { createClient } from '@/lib/supabase/client';
+import { closeReadiness, type CloseReadinessItem } from '@/lib/close-readiness-core';
 import { yearStatuses, yearLabel, type PeriodEventLike } from '@/lib/period-close-core';
-import { Lock, LockOpen, ArrowRight } from 'lucide-react';
+import { Lock, LockOpen, ArrowRight, AlertTriangle } from 'lucide-react';
 
 /**
  * The selected reporting year's close: whether it is closed, by whom and when,
@@ -35,6 +37,30 @@ export function YearCloseCard({
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // null while loading; the checks are advice, so a failed load just shows none.
+  const [readiness, setReadiness] = useState<CloseReadinessItem[] | null>(null);
+
+  async function openClose() {
+    setDialog('close'); setText(''); setError(null); setReadiness(null);
+    const supabase = createClient();
+    const { startDate, endDate } = reportingYearRange(year, fyStart);
+    const count = (q: PromiseLike<{ count: number | null; error: unknown }>) =>
+      Promise.resolve(q).then((r) => { if (r.error) throw r.error; return r.count ?? 0; });
+    const inYear = <T extends { gte: (c: string, v: string) => T; lte: (c: string, v: string) => T; is: (c: string, v: null) => T }>(q: T) =>
+      q.gte('entry_date', startDate).lte('entry_date', endDate).is('deleted_at', null);
+    try {
+      const [emissionEntries, legacyScope2, estimatedEmissions, scope3Entries, businessMetricValues] = await Promise.all([
+        count(inYear(supabase.from('emission_entries').select('id', { count: 'exact', head: true }))),
+        count(inYear(supabase.from('emission_entries').select('id', { count: 'exact', head: true })).eq('scope', 'scope2').eq('scope2_market_basis', 'legacy')),
+        count(inYear(supabase.from('emission_entries').select('id', { count: 'exact', head: true })).eq('data_quality', 'estimated')),
+        count(inYear(supabase.from('scope3_entries').select('id', { count: 'exact', head: true }))),
+        count(supabase.from('business_metric_values').select('id', { count: 'exact', head: true }).eq('reporting_year', year)),
+      ]);
+      setReadiness(closeReadiness({ emissionEntries, legacyScope2, estimatedEmissions, scope3Entries, businessMetricValues }));
+    } catch {
+      setReadiness([]);
+    }
+  }
 
   const status = yearStatuses(events).get(year) ?? null;
   const label = yearLabel(year, fyStart);
@@ -98,7 +124,7 @@ export function YearCloseCard({
             )}
             {isAdmin && (status?.closed
               ? <Button variant="outline" size="sm" onClick={() => { setDialog('reopen'); setText(''); setError(null); }}>Reopen…</Button>
-              : <Button size="sm" onClick={() => { setDialog('close'); setText(''); setError(null); }}>Close {label}…</Button>)}
+              : <Button size="sm" onClick={openClose}>Close {label}…</Button>)}
           </div>
         </div>
       </CardContent>
@@ -113,6 +139,24 @@ export function YearCloseCard({
                 : 'Entries in the year can be changed again once it is reopened. The reason is kept with the year\'s history, and changes made since the close are listed against it.'}
             </DialogDescription>
           </DialogHeader>
+          {dialog === 'close' && (
+            readiness === null
+              ? <p className="text-xs text-gray-500">Checking the year…</p>
+              : readiness.length > 0 && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 space-y-1.5">
+                  <p className="text-xs font-medium text-amber-900">Before you close</p>
+                  <ul className="space-y-1">
+                    {readiness.map((r) => (
+                      <li key={r.key} className="flex gap-1.5 text-xs text-amber-900">
+                        <AlertTriangle size={13} className="mt-0.5 shrink-0" />
+                        <span>{r.message} <Link href={r.href} className="underline">Open</Link></span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-xs text-amber-800">You can still close; these are checks, not requirements. The full list is in docs/YEAR_END.md.</p>
+                </div>
+              )
+          )}
           <div>
             <Label required={dialog === 'reopen'}>{dialog === 'close' ? 'Note (optional)' : 'Reason for reopening'}</Label>
             <Textarea rows={3} value={text} onChange={(e) => setText(e.target.value)}

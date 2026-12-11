@@ -32,7 +32,10 @@ follow-up note.
 **Fill the rest of the year:**
 
 - Scope 3 (`/scope3`): every category you report, with this year's supplier
-  declarations where Category 1 uses them.
+  declarations where Category 1 uses them. If the factor library is empty,
+  `factor-packs/` has ready-to-import files: US spend-based factors for
+  Categories 1 and 2 (per 2024 dollar; convert spend from other years first)
+  and UK Government travel, hotel, freight and waste factors.
 - Water and waste (`/data`, Water and Waste tabs).
 - Social and governance (`/social`): safety, workforce, training, governance.
 - Business metrics (`/metrics`): the year's revenue, headcount, floor area and
@@ -68,8 +71,10 @@ the calendar year is when their records are usually completed. Each has a
 dashboard under Products and Parts:
 
 - **CBAM** (`/products/cbam`): every import of the year recorded with its
-  embedded emissions and their source; the quarterly certificate prices on the
-  Declaration tab; and on the Certificates tab, what is still to buy. For 2026
+  embedded emissions and their source; the quarterly certificate prices and
+  the free allocation adjustment on the Declaration tab (enter 0 if none
+  applies: until it is recorded, the certificates shown are before it); and on
+  the Certificates tab, what is still to buy. For 2026
   imports, certificates go on sale on 1 February 2027 and are surrendered by
   30 September 2027.
 - **PPWR** (`/products/ppwr`): the units placed per country for each quarter.
@@ -92,7 +97,11 @@ them, and say so in the close note.
 ## 5. Close the year
 
 On **Reports**, the year's card shows whether it is open. As an admin, choose
-**Close 2026…** (or **Close 2026/27…**), add an optional note (for example "Figures as assured by the
+**Close 2026…** (or **Close 2026/27…**). The dialog first checks what the
+data can answer from this guide (Scope 2 rows still on the legacy basis, the
+share of estimates, a year with no Scope 3 entries or no business metrics)
+and lists anything it finds, with links. These are warnings, not blocks. Add
+an optional note (for example "Figures as assured by the
 external verifier, 12 March"), and confirm.
 
 What happens:
