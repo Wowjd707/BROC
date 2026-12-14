@@ -12,6 +12,7 @@ import {
   type SiteMeta,
   type AnomalyReport,
   type AnomalyConfig,
+  type EntryDetail,
 } from './anomaly-core';
 
 /**
@@ -36,6 +37,7 @@ interface EmissionRow {
   unit_normalized: string | null;
   quantity: number;
   unit: string;
+  notes: string | null;
 }
 
 interface EhsRow {
@@ -49,6 +51,7 @@ interface EhsRow {
   unit_normalized: string | null;
   quantity: number;
   unit: string;
+  notes: string | null;
 }
 
 interface SiteRow {
@@ -114,7 +117,7 @@ export async function buildAnomalyReport(
     fetchAll((from, to) => applyScope(
       supabase
         .from('emission_entries')
-        .select('id, site_id, scope, source_type, entry_date, quantity, unit, quantity_normalized, unit_normalized')
+        .select('id, site_id, scope, source_type, entry_date, quantity, unit, quantity_normalized, unit_normalized, notes')
         .is('deleted_at', null)
         .gte('entry_date', startDate)
         .lt('entry_date', endDate),
@@ -123,7 +126,7 @@ export async function buildAnomalyReport(
     fetchAll((from, to) => applyScope(
       supabase
         .from('ehs_entries')
-        .select('id, site_id, metric_type, source_type, entry_date, quantity, unit, quantity_normalized, unit_normalized')
+        .select('id, site_id, metric_type, source_type, entry_date, quantity, unit, quantity_normalized, unit_normalized, notes')
         .is('deleted_at', null)
         .gte('entry_date', startDate)
         .lt('entry_date', endDate),
@@ -159,5 +162,20 @@ export async function buildAnomalyReport(
     if (obs) observations.push({ ...obs, eventCount: isEventCountStream(stream) });
   }
 
-  return analyzeData(observations, siteMeta, asOfMonth, config);
+  const report = analyzeData(observations, siteMeta, asOfMonth, config);
+
+  // The entries each finding names, as they were entered (not normalized), so
+  // a reviewer can see the figures without leaving the page. Only those named.
+  const named = new Set(report.findings.flatMap((f) => f.entryIds));
+  const entryDetails: Record<string, EntryDetail> = {};
+  for (const row of [...((emissions ?? []) as unknown as EmissionRow[]), ...((ehs ?? []) as unknown as EhsRow[])]) {
+    if (!named.has(row.id)) continue;
+    entryDetails[row.id] = {
+      entryDate: row.entry_date,
+      quantity: Number(row.quantity),
+      unit: row.unit,
+      notes: row.notes,
+    };
+  }
+  return { ...report, entryDetails };
 }

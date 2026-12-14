@@ -5,6 +5,8 @@ import { DataReviewClient } from './DataReviewClient';
 import { activeOrg } from '@/lib/active-org';
 import { getAiStatus } from '@/lib/ai';
 import { loadDocumentCheckList } from '@/lib/evidence-check';
+import { fetchAll } from '@/lib/fetch-all';
+import type { DecisionEvent } from '@/lib/review-decisions-core';
 
 export default async function DataReviewPage({
   searchParams,
@@ -34,11 +36,35 @@ export default async function DataReviewPage({
   const defaultMonth = `${lastComplete.getFullYear()}-${String(lastComplete.getMonth() + 1).padStart(2, '0')}`;
   const asOfMonth = /^\d{4}-\d{2}$/.test(asOf ?? '') ? asOf! : defaultMonth;
 
-  const [report, documentChecks] = await Promise.all([
+  const [report, documentChecks, { data: decisionRows }] = await Promise.all([
     buildAnomalyReport(scope.siteIds, asOfMonth),
     loadDocumentCheckList(scope.siteIds, asOfMonth),
+    // Every decision the organization has made (RLS scopes it). The client
+    // takes the latest per finding; the history is small next to the entries.
+    fetchAll((from, to) => supabase
+      .from('data_review_decisions')
+      .select('finding_id, action, reason, created_by, created_at, seq')
+      .order('seq')
+      .range(from, to)),
   ]);
   const canEdit = userProfile?.role === 'admin' || userProfile?.role === 'editor';
+
+  const decisions: DecisionEvent[] = (decisionRows ?? []).map((r) => ({
+    findingId: r.finding_id,
+    action: r.action as DecisionEvent['action'],
+    reason: r.reason,
+    createdBy: r.created_by,
+    createdAt: r.created_at,
+    seq: Number(r.seq),
+  }));
+  const actorIds = [...new Set(decisions.map((d) => d.createdBy).filter((x): x is string => !!x))];
+  const { data: actors } = actorIds.length
+    ? await supabase.from('users').select('id, first_name, last_name, email').in('id', actorIds)
+    : { data: [] };
+  const people: Record<string, string> = Object.fromEntries((actors ?? []).map((u) => [
+    u.id, [u.first_name, u.last_name].filter(Boolean).join(' ').trim() || u.email,
+  ]));
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
   return (
     <DataReviewClient
@@ -50,6 +76,9 @@ export default async function DataReviewPage({
       aiEnabled={getAiStatus().enabled}
       canEdit={canEdit}
       documentChecks={documentChecks}
+      decisions={decisions}
+      people={people}
+      today={today}
     />
   );
 }

@@ -338,6 +338,28 @@ corrects and deletes entries with the service role. Each table gains
 `record_audit()` attributes entry writes to `created_by` (insert),
 `deleted_by` (deletion) or `corrected_by` (correction).
 
+### `data_review_decisions` — what a reviewer decided about a finding *(migration 058)*
+
+Data review findings are recomputed from the entries every time the page opens
+and are never stored (`lib/anomaly-core.ts`), but their ids are stable across
+runs. A reviewer who judges a finding needs no change dismisses it with a
+reason; that is a row here. Reopening it is another row. The latest row for a
+finding (`seq`) is its state, and the rows before it are the history.
+
+`finding_id`, `action` (`dismiss` / `reopen`), `reason` (required on a dismissal,
+at least five characters, by CHECK), and the finding's `finding_kind`,
+`finding_headline` and `finding_period` as they read at the time, since the data
+behind a finding can change. A BEFORE INSERT trigger sets `created_by` and
+`created_at` from the session, whatever the insert says, and refuses a dismissal
+of a dismissed finding or a reopening of an open one. Editors and admins may
+insert; everyone in the organization may read; nobody may update or delete.
+
+A dismissal attaches to the finding's id. For a finding tied to a month (a
+swing, an outlier, a gap) that is that month only. A finding with no month (a
+site with no data, a stream that stopped, an intensity unlike peers) stays
+dismissed until someone reopens it, which is the intent: "meter retired" does
+not need saying every month.
+
 ### `audit_log`
 Append-only change history. A generic `record_audit()` trigger records every
 insert/update/delete on `emission_entries`, `ehs_entries`, `goals`, and
@@ -876,6 +898,7 @@ date it was last verified.
 | 053 | Fixes from the December review: `cbam_supplier_factors` UPDATE gets a `WITH CHECK` and may not name another organization's supplier; `delete_business_metric_value()` (a business metric figure could not be deleted before); `import_batches.commit_started_at`, so a batch is committed once |
 | 054 | CBAM certificates: `cbam_certificate_transactions` (bought, surrendered, repurchased, cancelled, per emissions year) and `cbam_holding_checks` (the registry's quarter-end figure); capability map description |
 | 055 | EUDR tracker entry rewritten from the texts as of 8 December 2026 (Delegated Regulation (EU) 2026/2102 in force), only where it still holds the 024 seed wording; feed entry for the amendment |
+| 058 | `data_review_decisions`: dismissing a data review finding with a reason, and reopening it; append-only, who and when set by trigger |
 | 057 | Regulatory tracker re-verified on 11 December 2026: the 20 entries still at the 4 September seed date rewritten or re-dated from current sources, only where untouched; ten feed entries (see `docs/REGULATORY_CONTENT.md`, re-verification log) |
 | 056 | `import_batches.column_mapping`: how a file not in BROC's template was read (column matches, values set for every row, month columns, date order, decimal mark, who proposed it), kept with the batch |
 

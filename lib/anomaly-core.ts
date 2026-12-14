@@ -831,8 +831,21 @@ export function detectEntryIssues(observations: Observation[], ctx: Context): Fi
 
 // ─── Orchestration ───────────────────────────────────────────────────────────
 
+/** An entry a finding points at, as it was entered — for showing beside the finding. */
+export interface EntryDetail {
+  entryDate: string;
+  quantity: number;
+  unit: string;
+  notes: string | null;
+}
+
 export interface AnomalyReport {
   findings: Finding[];
+  /**
+   * The entries named in `findings[].entryIds`, keyed by id. Filled by the
+   * server-side loader (lib/anomaly.ts); the pure analysis leaves it empty.
+   */
+  entryDetails?: Record<string, EntryDetail>;
   intensityCoverage: IntensityCoverage[];
   summary: {
     sitesInScope: number;

@@ -12,6 +12,7 @@ import { DataQualityPicker } from '@/components/forms/DataQualityPicker';
 import type { EntryDataQuality } from '@/lib/entry-data-quality';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { wasteToKg, WASTE_UNITS } from '@/lib/conversions';
+import type { EntryPrefill } from '@/lib/review-decisions-core';
 
 interface Site { id: string; name: string; }
 interface Props {
@@ -19,6 +20,12 @@ interface Props {
   onClose: () => void;
   sites: Site[];
   onSaved: (entry: unknown) => void;
+  /**
+   * Values to start the form with — the data review's "add the missing
+   * month" link. Used when the drawer first mounts; Cancel and save clear
+   * the form as usual.
+   */
+  initial?: EntryPrefill | null;
 }
 
 const HAZARD_CLASSES = [
@@ -47,17 +54,22 @@ const DISPOSAL_METHODS: Record<string, { value: string; label: string }[]> = {
 };
 
 
-export function WasteDrawer({ open, onClose, sites, onSaved }: Props) {
-  const [siteId, setSiteId]         = useState('');
-  const [hazardClass, setHazardClass] = useState('non_hazardous');
-  const [sourceType, setSourceType] = useState('');
+export function WasteDrawer({ open, onClose, sites, onSaved, initial }: Props) {
+  // The disposal route carries its hazard class, so the prefill picks both.
+  const startClass = initial?.tab === 'waste'
+    ? Object.keys(DISPOSAL_METHODS).find((k) => DISPOSAL_METHODS[k].some((o) => o.value === initial.sourceType))
+    : undefined;
+  const start = startClass ? initial! : null;
+  const [siteId, setSiteId]         = useState(start && sites.some((s) => s.id === start.siteId) ? start.siteId : '');
+  const [hazardClass, setHazardClass] = useState(startClass ?? 'non_hazardous');
+  const [sourceType, setSourceType] = useState(start?.sourceType ?? '');
   const [quantity, setQuantity]     = useState('');
   // Defaults to the unit the user reports in (their unit preference), not
   // always US kilograms.
   const { units } = useUnits();
   const preferredUnit = ({ kg: 'kg', t: 'metric_tons', lb: 'lbs' } as Record<string, string>)[units.waste] ?? 'kg';
   const [unit, setUnit]             = useState(preferredUnit);
-  const [entryDate, setEntryDate]   = useState(() => todayLocal());
+  const [entryDate, setEntryDate]   = useState(() => start?.entryDate ?? todayLocal());
   const [notes, setNotes]           = useState('');
   const [dataQuality, setDataQuality] = useState<EntryDataQuality>('measured');
   const [estimationMethod, setEstimationMethod] = useState('');

@@ -248,8 +248,18 @@ misstatement nobody catches until assurance.
 
 `lib/anomaly-core.ts` is pure and tested; `lib/anomaly.ts` fetches a 24-month
 window (so year-on-year has something to compare against) and runs the analysis
-**server-side**, shipping only the findings. It needs no schema of its own — it
-reads the entry tables that already exist.
+**server-side**, shipping only the findings and the entries they name. The
+findings are never stored; what a reviewer decides about one is
+(`data_review_decisions`, migration 058, append-only).
+
+Each finding leads somewhere. It lists the entries behind it as they were
+entered, links to them on the data entry page with the site, month and rows
+highlighted (where they can be corrected), and for a gap or a stopped stream
+opens the entry form for the first missing month with the site, source and
+date filled in (`lib/review-decisions-core.ts`). An editor can dismiss a
+finding with a reason instead; it leaves the list and the counts, stays
+listed under *Dismissed findings* with who decided and when, and can be
+reopened.
 
 Findings are review prompts, never verdicts. Each carries the numbers behind it
 in `basis`, because the reviewer knows whether a 300% jump was a new production

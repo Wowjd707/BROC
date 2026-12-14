@@ -702,6 +702,48 @@ export type Database = {
           },
         ]
       }
+      data_review_decisions: {
+        Row: {
+          action: string
+          created_at: string
+          created_by: string | null
+          finding_headline: string
+          finding_id: string
+          finding_kind: string
+          finding_period: string | null
+          id: string
+          organization_id: string
+          reason: string | null
+          seq: number
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          created_by?: string | null
+          finding_headline: string
+          finding_id: string
+          finding_kind: string
+          finding_period?: string | null
+          id?: string
+          organization_id?: string
+          reason?: string | null
+          seq?: never
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          created_by?: string | null
+          finding_headline?: string
+          finding_id?: string
+          finding_kind?: string
+          finding_period?: string | null
+          id?: string
+          organization_id?: string
+          reason?: string | null
+          seq?: never
+        }
+        Relationships: []
+      }
       disclosure_frameworks: {
         Row: {
           code: string
@@ -4221,6 +4263,7 @@ export const Constants = {
 // a line here when a new table gets a short name in application code.
 export type Organization      = Database['public']['Tables']['organizations']['Row'];
 export type AppUser           = Database['public']['Tables']['users']['Row'];
+export type DataReviewDecision = Database['public']['Tables']['data_review_decisions']['Row'];
 export type Site              = Database['public']['Tables']['sites']['Row'];
 export type SiteEquipment     = Database['public']['Tables']['site_equipment']['Row'];
 export type EmissionEntry     = Database['public']['Tables']['emission_entries']['Row'];

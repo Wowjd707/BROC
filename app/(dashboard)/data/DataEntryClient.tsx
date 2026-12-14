@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ import { WasteDrawer } from './WasteDrawer';
 import { ImportDialog } from './ImportDialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useToast } from '@/components/ui/toast';
+import { parsePrefill } from '@/lib/review-decisions-core';
 import { formatDate, fmtCO2e, fmt, scopeLabel } from '@/lib/utils';
 import { SCOPE1_CATEGORY_LABELS } from '@/lib/emission-factor-types';
 import { EvidenceCell } from '@/components/evidence/EvidencePanel';
@@ -78,9 +79,15 @@ export function DataEntryClient({
   const [emissions, setEmissions] = useState(initialEmissions);
   const [ehsEntries, setEhsEntries] = useState(initialEhsEntries);
 
-  const [emissionDrawerOpen, setEmissionDrawerOpen] = useState(false);
-  const [waterDrawerOpen, setWaterDrawerOpen]       = useState(false);
-  const [wasteDrawerOpen, setWasteDrawerOpen]       = useState(false);
+  // A link from the data review can name a site, a tab, the entries to
+  // highlight (`focus`), and a missing month to add (`add` + `date`). Read
+  // once, when the page opens.
+  const [prefill] = useState(() => (canEdit ? parsePrefill(searchParams) : null));
+  const [focusIds] = useState(() => new Set((searchParams.get('focus') ?? '').split(',').filter(Boolean)));
+
+  const [emissionDrawerOpen, setEmissionDrawerOpen] = useState(prefill?.tab === 'emissions');
+  const [waterDrawerOpen, setWaterDrawerOpen]       = useState(prefill?.tab === 'water');
+  const [wasteDrawerOpen, setWasteDrawerOpen]       = useState(prefill?.tab === 'waste');
   const [importOpen, setImportOpen]                 = useState(false);
 
   const [deletingEntry, setDeletingEntry] = useState<{ id: string; table: 'emission_entries' | 'ehs_entries' } | null>(null);
@@ -96,11 +103,38 @@ export function DataEntryClient({
 
   // In-page filters. The sidebar scope narrows which sites are loaded at all;
   // these narrow what is shown within that, so the two compose.
-  const [siteFilter, setSiteFilter]   = useState('all');
+  const [siteFilter, setSiteFilter]   = useState(() => {
+    const site = searchParams.get('site');
+    return site && sites.some((s) => s.id === site) ? site : 'all';
+  });
   const [scopeFilter, setScopeFilter] = useState('all');
   // The scope filter applies to emissions only; water and waste have no scope,
   // so the control is hidden on those tabs (its value is kept for the return).
-  const [activeTab, setActiveTab] = useState('emissions');
+  const [activeTab, setActiveTab] = useState(() => {
+    const tab = searchParams.get('tab');
+    return tab === 'water' || tab === 'waste' ? tab : 'emissions';
+  });
+
+  // The add link has done its job once the form is open: take it out of the
+  // address so a reload does not open the form again. Site and tab stay.
+  useEffect(() => {
+    if (!searchParams.get('add') && !searchParams.get('date')) return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete('add'); params.delete('date');
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Bring the first highlighted entry into view.
+  useEffect(() => {
+    if (focusIds.size === 0) return;
+    const first = document.querySelector('[data-focus="true"]');
+    first?.scrollIntoView({ block: 'center' });
+  }, [focusIds, activeTab]);
+
+  const rowClass = (id: string) =>
+    focusIds.has(id) ? 'bg-amber-50 hover:bg-amber-50 transition-colors' : 'hover:bg-gray-50/50 transition-colors';
   const onEmissionsTab = activeTab === 'emissions';
   const fromDate = dateFrom ?? '';
   const toDate = dateTo ?? '';
@@ -328,7 +362,7 @@ export function DataEntryClient({
                   </thead>
                   <tbody className="divide-y divide-gray-50">
                     {filteredEmissions.map((e) => (
-                      <tr key={e.id} className="hover:bg-gray-50/50 transition-colors">
+                      <tr key={e.id} className={rowClass(e.id)} data-focus={focusIds.has(e.id) || undefined}>
                         <td className="px-6 py-3 text-gray-700 whitespace-nowrap">{formatDate(e.entry_date)}</td>
                         <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{e.sites?.name ?? '—'}</td>
                         <td className="px-4 py-3">
@@ -430,7 +464,7 @@ export function DataEntryClient({
                   </thead>
                   <tbody className="divide-y divide-gray-50">
                     {waterEntries.map((e) => (
-                      <tr key={e.id} className="hover:bg-gray-50/50">
+                      <tr key={e.id} className={rowClass(e.id)} data-focus={focusIds.has(e.id) || undefined}>
                         <td className="px-6 py-3 text-gray-700">{formatDate(e.entry_date)}</td>
                         <td className="px-4 py-3 text-gray-600">{e.sites?.name ?? '—'}</td>
                         <td className="px-4 py-3 text-gray-600">{sourceLabel(e.source_type)}</td>
@@ -491,7 +525,7 @@ export function DataEntryClient({
                   </thead>
                   <tbody className="divide-y divide-gray-50">
                     {wasteEntries.map((e) => (
-                      <tr key={e.id} className="hover:bg-gray-50/50">
+                      <tr key={e.id} className={rowClass(e.id)} data-focus={focusIds.has(e.id) || undefined}>
                         <td className="px-6 py-3 text-gray-700">{formatDate(e.entry_date)}</td>
                         <td className="px-4 py-3 text-gray-600">{e.sites?.name ?? '—'}</td>
                         <td className="px-4 py-3">
@@ -533,18 +567,21 @@ export function DataEntryClient({
         sites={sites}
         refrigerantFactors={refrigerantFactors}
         onSaved={(entry) => setEmissions((prev) => [entry as (typeof prev)[number], ...prev])}
+        initial={prefill}
       />
       <WaterDrawer
         open={waterDrawerOpen}
         onClose={() => setWaterDrawerOpen(false)}
         sites={sites}
         onSaved={(entry) => setEhsEntries((prev) => [entry as (typeof prev)[number], ...prev])}
+        initial={prefill}
       />
       <WasteDrawer
         open={wasteDrawerOpen}
         onClose={() => setWasteDrawerOpen(false)}
         sites={sites}
         onSaved={(entry) => setEhsEntries((prev) => [entry as (typeof prev)[number], ...prev])}
+        initial={prefill}
       />
       <ImportDialog open={importOpen} onClose={() => setImportOpen(false)} aiEnabled={aiEnabled} />
       <CorrectEntryDialog

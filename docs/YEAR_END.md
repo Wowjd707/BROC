@@ -25,9 +25,11 @@ and 2 rests on estimates, and every estimate keeps its method.
 **Run Data Review** (`/data/review`) for the year. It finds silent sites,
 months with no data, month-on-month and year-on-year swings, outliers,
 cross-site intensity differences and likely duplicates. Each finding is a
-question, not a verdict. For each one, either fix the entry or note why the
-figure is right. If the AI layer is on, it can explain a finding and draft a
-follow-up note.
+question, not a verdict. For each one, either fix the entry (*Open the
+entries* takes you to them; *Add* opens the form for a missing month) or
+dismiss it with the reason the figure is right. Dismissals keep who decided,
+when and why, which is what an assurance reviewer will ask for. If the AI
+layer is on, it can explain a finding and draft a follow-up note.
 
 **Fill the rest of the year:**
 

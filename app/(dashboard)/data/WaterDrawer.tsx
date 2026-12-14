@@ -12,6 +12,7 @@ import { DataQualityPicker } from '@/components/forms/DataQualityPicker';
 import type { EntryDataQuality } from '@/lib/entry-data-quality';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { waterToGallons, WATER_UNITS } from '@/lib/conversions';
+import type { EntryPrefill } from '@/lib/review-decisions-core';
 
 interface Site { id: string; name: string; }
 interface Props {
@@ -19,6 +20,12 @@ interface Props {
   onClose: () => void;
   sites: Site[];
   onSaved: (entry: unknown) => void;
+  /**
+   * Values to start the form with — the data review's "add the missing
+   * month" link. Used when the drawer first mounts; Cancel and save clear
+   * the form as usual.
+   */
+  initial?: EntryPrefill | null;
 }
 
 // Each source is a withdrawal, a discharge or on-site reuse (lib/water-core.ts
@@ -34,16 +41,17 @@ const WATER_SOURCES = [
 ];
 
 
-export function WaterDrawer({ open, onClose, sites, onSaved }: Props) {
-  const [siteId, setSiteId]         = useState('');
-  const [sourceType, setSourceType] = useState('');
+export function WaterDrawer({ open, onClose, sites, onSaved, initial }: Props) {
+  const start = initial?.tab === 'water' && WATER_SOURCES.some((o) => o.value === initial.sourceType) ? initial : null;
+  const [siteId, setSiteId]         = useState(start && sites.some((s) => s.id === start.siteId) ? start.siteId : '');
+  const [sourceType, setSourceType] = useState(start?.sourceType ?? '');
   const [quantity, setQuantity]     = useState('');
   // Defaults to the unit the user reports in (their unit preference), not
   // always US gallons.
   const { units } = useUnits();
   const preferredUnit = ({ gal: 'gallons', L: 'liters', m3: 'cubic_meters' } as Record<string, string>)[units.water] ?? 'gallons';
   const [unit, setUnit]             = useState(preferredUnit);
-  const [entryDate, setEntryDate]   = useState(() => todayLocal());
+  const [entryDate, setEntryDate]   = useState(() => start?.entryDate ?? todayLocal());
   const [notes, setNotes]           = useState('');
   const [dataQuality, setDataQuality] = useState<EntryDataQuality>('measured');
   const [estimationMethod, setEstimationMethod] = useState('');

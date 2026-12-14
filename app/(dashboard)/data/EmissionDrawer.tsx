@@ -18,6 +18,7 @@ import { getUnitsForSource, normalizeEmissionInput } from '@/lib/conversions';
 import { fmtCO2e, fmt, todayLocal } from '@/lib/utils';
 import { Info } from 'lucide-react';
 import { isUsSite } from '@/lib/country-core';
+import type { EntryPrefill } from '@/lib/review-decisions-core';
 
 interface Site { id: string; name: string; zip_code: string | null; country?: string | null; }
 interface RefrigerantFactor { refrigerant_code: string; refrigerant_name: string; gwp_100_year: number; is_montreal_protocol?: boolean; }
@@ -28,20 +29,41 @@ interface Props {
   sites: Site[];
   refrigerantFactors: RefrigerantFactor[];
   onSaved: (entry: unknown) => void;
+  /**
+   * Values to start the form with — the data review's "add the missing
+   * month" link. Used when the drawer first mounts; Cancel and save clear
+   * the form as usual.
+   */
+  initial?: EntryPrefill | null;
 }
 
 
-export function EmissionDrawer({ open, onClose, sites, refrigerantFactors, onSaved }: Props) {
+export function EmissionDrawer({ open, onClose, sites, refrigerantFactors, onSaved, initial }: Props) {
+  // A prefill is used only if it names a known site and a source the form
+  // offers for that scope; otherwise the form starts blank.
+  const start = (() => {
+    if (!initial || initial.tab !== 'emissions' || !initial.scope) return null;
+    const options = initial.scope === 'scope1' ? SCOPE1_SOURCE_TYPES : SCOPE2_SOURCE_TYPES;
+    if (!options.some((o) => o.value === initial.sourceType)) return null;
+    return {
+      siteId: sites.some((s) => s.id === initial.siteId) ? initial.siteId : '',
+      scope: initial.scope,
+      sourceType: initial.sourceType,
+      unit: getUnitsForSource(initial.scope, initial.sourceType)[0]?.value ?? '',
+      category: initial.scope === 'scope1' ? (suggestScope1Category(initial.sourceType) ?? '') : '',
+      entryDate: initial.entryDate,
+    };
+  })();
 
   // Form state
-  const [siteId, setSiteId]             = useState('');
-  const [scope, setScope]               = useState<'scope1' | 'scope2'>('scope2');
-  const [sourceType, setSourceType]     = useState('');
-  const [scope1Category, setScope1Category] = useState('');
+  const [siteId, setSiteId]             = useState(start?.siteId ?? '');
+  const [scope, setScope]               = useState<'scope1' | 'scope2'>(start?.scope ?? 'scope2');
+  const [sourceType, setSourceType]     = useState(start?.sourceType ?? '');
+  const [scope1Category, setScope1Category] = useState(start?.category ?? '');
   const [refrigerantCode, setRefrigerantCode] = useState('');
   const [quantity, setQuantity]         = useState('');
-  const [unit, setUnit]                 = useState('');
-  const [entryDate, setEntryDate]       = useState(() => todayLocal());
+  const [unit, setUnit]                 = useState(start?.unit ?? '');
+  const [entryDate, setEntryDate]       = useState(() => start?.entryDate ?? todayLocal());
   const [notes, setNotes]               = useState('');
   // Distinguishes a meter read from a gap-filled estimate. Without it the two
   // are indistinguishable in every report and to an assurance provider, and the

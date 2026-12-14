@@ -219,7 +219,10 @@ see [`CONTRIBUTING.md`](CONTRIBUTING.md).
   topics assessed as material and names every omission.
 - **Data review** (`/data/review`) — silent sites, reporting gaps, MoM/YoY
   variance, robust outliers, cross-site intensity, duplicates. Findings are
-  review prompts carrying their numbers, never verdicts.
+  review prompts carrying their numbers, never verdicts. Each one shows its
+  entries, links to them for correction, opens the form for a missing month,
+  or can be dismissed with a reason that is kept, so it is not triaged again
+  next month.
 - **Audit trail** — trigger-based append-only log, CSV export, basis-of-preparation
   appendix on every report, and supporting-document attachments (private
   storage, signed reads) on every record that carries a reported figure.
@@ -334,7 +337,7 @@ cp .env.example .env.local
 
 On a new, empty Supabase project, the quickest way is one paste: open the SQL
 editor, paste the whole of `supabase/install.sql`, and run it. It holds every
-migration (**001–057**) in order, runs as one transaction, refuses to run on a
+migration (**001–058**) in order, runs as one transaction, refuses to run on a
 database that already has BROC, and records what it applied so later upgrades
 know where you are.
 
@@ -485,7 +488,7 @@ lib/                     business logic + Supabase clients (~53 modules)
   supabase/              client/server/service clients + generated types
   *-core.ts              pure, I/O-free logic with paired *-core.test.ts
 supabase/
-  migrations/            001–057, numbered SQL (source of truth for schema)
+  migrations/            001–058, numbered SQL (source of truth for schema)
   install.sql            all migrations as one file, for an empty database (generated)
   seed.sql               standalone demo org
   seed_demo.sql          demo data for your existing org (recommended)

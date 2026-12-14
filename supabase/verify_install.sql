@@ -1,7 +1,7 @@
 -- ============================================================
 -- Install verification
 -- ============================================================
--- Run this in the Supabase SQL editor after applying every migration (001–052). It answers one
+-- Run this in the Supabase SQL editor after applying every migration (001–058). It answers one
 -- question: did the install actually produce a working database?
 --
 -- Reads only. Safe to run at any time, on any environment, as often as you like.
@@ -503,6 +503,14 @@ checks(sort_key, check_name, status, detail) AS (
                          AND column_name = 'column_mapping')
       THEN 'PASS' ELSE 'FAIL' END,
     'Without 056, importing a file that is not in BROC''s template fails when it is staged. Re-apply 056 if this fails.'
+
+  UNION ALL SELECT 50, 'Data review decisions are in place',
+    CASE WHEN (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public' AND c.relrowsecurity
+                  AND c.relname = 'data_review_decisions') = 1
+          AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_data_review_decisions_before_insert')
+      THEN 'PASS' ELSE 'FAIL' END,
+    'Without 058, dismissing a data review finding fails, and findings cannot be dismissed. Re-apply 058 if this fails.'
 )
 
 SELECT

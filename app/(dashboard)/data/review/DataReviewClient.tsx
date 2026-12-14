@@ -10,13 +10,19 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { useToast } from '@/components/ui/toast';
 import {
   ANOMALY_KIND_LABELS,
-  type AnomalyReport, type Finding, type Severity, type AnomalyKind,
+  type AnomalyReport, type Finding, type Severity, type AnomalyKind, type EntryDetail,
 } from '@/lib/anomaly-core';
 import {
+  latestDecisions, splitFindings, countBySeverity, entriesHref, addMissingHref,
+  MIN_REASON_LENGTH, type DecisionEvent, type DecisionAction,
+} from '@/lib/review-decisions-core';
+import {
   AlertTriangle, AlertCircle, Info, CheckCircle2, ChevronDown, ChevronRight,
-  ArrowLeft, Download,
+  ArrowLeft, Download, ExternalLink, Plus, EyeOff, RotateCcw,
 } from 'lucide-react';
 
 interface Props {
@@ -28,7 +34,16 @@ interface Props {
   aiEnabled: boolean;
   canEdit: boolean;
   documentChecks: DocumentCheckList;
+  /** Every dismissal and reopening, oldest first (migration 058). */
+  decisions: DecisionEvent[];
+  /** user id → display name, for "dismissed by". */
+  people: Record<string, string>;
+  /** `YYYY-MM-DD`, so a suggested entry date is never in the future. */
+  today: string;
 }
+
+/** Entries listed under a finding before the rest are summarised. */
+const ENTRY_LIST_LIMIT = 8;
 
 const SEVERITY_META: Record<Severity, {
   label: string;
@@ -48,16 +63,64 @@ const SEVERITY_MEANING: Record<Severity, string> = {
   low: 'Worth an eye. Often a real operational change rather than an error.',
 };
 
-export function DataReviewClient({ report, scopeLabel, asOfMonth, fyStart, rawScope, aiEnabled, canEdit, documentChecks }: Props) {
+export function DataReviewClient({
+  report, scopeLabel, asOfMonth, fyStart, rawScope, aiEnabled, canEdit, documentChecks, decisions, people, today,
+}: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { toast } = useToast();
 
   const [severityFilter, setSeverityFilter] = useState<Severity | 'all'>('all');
   const [kindFilter, setKindFilter] = useState<AnomalyKind | 'all'>('all');
   const [siteFilter, setSiteFilter] = useState('all');
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [events, setEvents] = useState<DecisionEvent[]>(decisions);
+  const [dismissing, setDismissing] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [showDismissed, setShowDismissed] = useState(false);
 
-  const { findings, summary, intensityCoverage } = report;
+  const { summary, intensityCoverage } = report;
+  const entryDetails = report.entryDetails ?? {};
+
+  // A dismissed finding leaves the list, the counts and the export; it stays
+  // reachable below with its reason, and can be reopened.
+  const { open: findings, dismissed } = useMemo(
+    () => splitFindings(report.findings, latestDecisions(events)),
+    [report.findings, events],
+  );
+  const openBySeverity = useMemo(() => countBySeverity(findings), [findings]);
+
+  async function decide(f: Finding, action: DecisionAction, why: string | null) {
+    setSaving(true);
+    try {
+      const res = await fetch('/api/data-review/decisions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          findingId: f.id, action, reason: why, kind: f.kind, headline: f.headline, period: f.period,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast(body.error ?? 'The decision could not be saved.', 'error');
+        return;
+      }
+      setEvents((prev) => [...prev, body.decision as DecisionEvent]);
+      setDismissing(null);
+      setReason('');
+      if (action === 'dismiss') {
+        setExpanded(null);
+        toast('Dismissed. It is listed under Dismissed findings with your reason.', 'success');
+      } else {
+        toast('Reopened.', 'success');
+      }
+    } catch {
+      toast('Could not reach the server.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
 
   const sites = useMemo(() => {
     const seen = new Map<string, string>();
@@ -195,7 +258,7 @@ export function DataReviewClient({ report, scopeLabel, asOfMonth, fyStart, rawSc
                   }`}
                 >
                   <Icon size={14} className={meta.tone} />
-                  <span className="font-medium text-gray-900">{summary.bySeverity[s]}</span>
+                  <span className="font-medium text-gray-900">{openBySeverity[s]}</span>
                   <span className="text-gray-500">{meta.label}</span>
                 </button>
               );
@@ -210,8 +273,10 @@ export function DataReviewClient({ report, scopeLabel, asOfMonth, fyStart, rawSc
             <CheckCircle2 size={24} className="mx-auto mb-2 text-emerald-500" />
             <p className="text-sm font-medium text-gray-700">Nothing to review</p>
             <p className="text-xs text-gray-400 mt-1 max-w-md mx-auto">
-              No gaps, duplicates or unusual values through {asOfMonth} for the sites in scope. This
-              is a statement about the checks that ran, not a guarantee the data is right.
+              {dismissed.length > 0
+                ? `Every finding through ${asOfMonth} has been looked at: ${dismissed.length} dismissed with a reason, listed below. `
+                : `No gaps, duplicates or unusual values through ${asOfMonth} for the sites in scope. `}
+              This is a statement about the checks that ran, not a guarantee the data is right.
             </p>
           </CardContent>
         </Card>
@@ -307,11 +372,19 @@ export function DataReviewClient({ report, scopeLabel, asOfMonth, fyStart, rawSc
                                   ))}
                                 </dl>
                               </div>
-                              {f.entryIds.length > 0 && (
-                                <p className="text-xs text-gray-400">
-                                  {f.entryIds.length} entr{f.entryIds.length === 1 ? 'y' : 'ies'} involved.
-                                </p>
-                              )}
+                              <EntryList finding={f} details={entryDetails} />
+                              <FindingActions
+                                finding={f}
+                                today={today}
+                                canEdit={canEdit}
+                                dismissing={dismissing === f.id}
+                                reason={reason}
+                                saving={saving}
+                                onStartDismiss={() => { setDismissing(f.id); setReason(''); }}
+                                onCancelDismiss={() => { setDismissing(null); setReason(''); }}
+                                onReasonChange={setReason}
+                                onDismiss={() => decide(f, 'dismiss', reason)}
+                              />
                               {aiEnabled && canEdit && (
                                 <FindingExplainer findingId={f.id} asOf={asOfMonth} scope={rawScope} />
                               )}
@@ -334,6 +407,51 @@ export function DataReviewClient({ report, scopeLabel, asOfMonth, fyStart, rawSc
             </Card>
           )}
         </>
+      )}
+
+      {dismissed.length > 0 && (
+        <Card>
+          <CardContent className="py-4">
+            <button
+              onClick={() => setShowDismissed(!showDismissed)}
+              className="w-full flex items-center justify-between text-left"
+            >
+              <span>
+                <span className="text-sm font-semibold text-gray-900">Dismissed findings ({dismissed.length})</span>
+                <span className="block text-xs text-gray-500 mt-0.5">
+                  Looked at and judged not to need a change. Each keeps its reason, who decided and when.
+                </span>
+              </span>
+              {showDismissed ? <ChevronDown size={15} className="text-gray-400" /> : <ChevronRight size={15} className="text-gray-400" />}
+            </button>
+            {showDismissed && (
+              <div className="mt-3 divide-y divide-gray-50 border-t border-gray-100">
+                {dismissed.map(({ finding: f, decision }) => (
+                  <div key={f.id} className="py-3 flex items-start gap-3">
+                    <EyeOff size={14} className="mt-0.5 text-gray-300 shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs text-gray-500">
+                        {ANOMALY_KIND_LABELS[f.kind]} · {f.siteName}{f.period ? ` · ${f.period}` : ''}
+                      </p>
+                      <p className="text-sm text-gray-900">{f.headline}</p>
+                      <p className="text-xs text-gray-600 mt-1">
+                        <span className="text-gray-400">Reason:</span> {decision.reason}
+                      </p>
+                      <p className="text-[11px] text-gray-400 mt-0.5">
+                        {(decision.createdBy && people[decision.createdBy]) || 'Someone'} · {formatWhen(decision.createdAt)}
+                      </p>
+                    </div>
+                    {canEdit && (
+                      <Button variant="outline" size="sm" disabled={saving} onClick={() => decide(f, 'reopen', null)}>
+                        <RotateCcw size={13} className="mr-1" />Reopen
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       )}
 
       <DocumentChecks
@@ -410,6 +528,118 @@ function FilterSelect({
       >
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
+    </div>
+  );
+}
+
+function formatWhen(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+/** The entries a finding names, as entered, so the figures are judged on sight. */
+function EntryList({ finding, details }: { finding: Finding; details: Record<string, EntryDetail> }) {
+  const known = finding.entryIds.map((id) => ({ id, d: details[id] })).filter((x) => x.d);
+  if (finding.entryIds.length === 0) return null;
+  const shown = known.slice(0, ENTRY_LIST_LIMIT);
+  const rest = finding.entryIds.length - shown.length;
+  return (
+    <div>
+      <p className="text-[11px] font-medium text-gray-500 uppercase tracking-wide mb-1">
+        Entries involved ({finding.entryIds.length})
+      </p>
+      {shown.length > 0 && (
+        <table className="text-xs">
+          <tbody>
+            {shown.map(({ id, d }) => (
+              <tr key={id}>
+                <td className="pr-4 py-0.5 text-gray-500 tabular-nums">{d!.entryDate}</td>
+                <td className="pr-2 py-0.5 text-right text-gray-900 font-medium tabular-nums">
+                  {d!.quantity.toLocaleString('en-US', { maximumFractionDigits: 4 })}
+                </td>
+                <td className="pr-4 py-0.5 text-gray-500">{d!.unit}</td>
+                <td className="py-0.5 text-gray-400 truncate max-w-[16rem]">{d!.notes ?? ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {rest > 0 && <p className="text-xs text-gray-400 mt-1">and {rest} more.</p>}
+    </div>
+  );
+}
+
+function FindingActions({
+  finding, today, canEdit, dismissing, reason, saving,
+  onStartDismiss, onCancelDismiss, onReasonChange, onDismiss,
+}: {
+  finding: Finding;
+  today: string;
+  canEdit: boolean;
+  dismissing: boolean;
+  reason: string;
+  saving: boolean;
+  onStartDismiss: () => void;
+  onCancelDismiss: () => void;
+  onReasonChange: (v: string) => void;
+  onDismiss: () => void;
+}) {
+  const open = entriesHref(finding);
+  const add = canEdit ? addMissingHref(finding, today) : null;
+  const addMonth = add ? new URL(add, 'http://x').searchParams.get('date')!.slice(0, 7) : null;
+  const reasonOk = reason.trim().length >= MIN_REASON_LENGTH;
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-2 flex-wrap">
+        {open && (
+          <Link
+            href={open}
+            className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2.5 py-1 text-xs text-gray-700 hover:bg-gray-50"
+          >
+            <ExternalLink size={12} />
+            {finding.entryIds.length > 0 ? 'Open the entries' : 'Open in data entry'}
+          </Link>
+        )}
+        {add && (
+          <Link
+            href={add}
+            className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs text-emerald-800 hover:bg-emerald-100"
+          >
+            <Plus size={12} />Add {addMonth}
+          </Link>
+        )}
+        {canEdit && !dismissing && (
+          <button
+            onClick={onStartDismiss}
+            className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2.5 py-1 text-xs text-gray-700 hover:bg-gray-50"
+          >
+            <EyeOff size={12} />Dismiss…
+          </button>
+        )}
+      </div>
+      {dismissing && (
+        <div className="rounded-lg border border-gray-200 p-3 space-y-2 max-w-xl">
+          <label className="block text-xs text-gray-600" htmlFor={`reason-${finding.id}`}>
+            Why does this not need a change? The reason is kept with the finding, for whoever reviews the data next.
+          </label>
+          <Textarea
+            id={`reason-${finding.id}`}
+            value={reason}
+            onChange={(e) => onReasonChange(e.target.value)}
+            rows={2}
+            maxLength={2000}
+            placeholder="e.g. Meter retired in October; the site moved to the new supply."
+          />
+          <div className="flex items-center gap-2">
+            <Button size="sm" onClick={onDismiss} disabled={!reasonOk || saving}>
+              {saving ? 'Saving…' : 'Dismiss finding'}
+            </Button>
+            <Button size="sm" variant="outline" onClick={onCancelDismiss} disabled={saving}>Cancel</Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
