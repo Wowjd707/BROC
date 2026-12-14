@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { isEmailAddress } from '@/lib/email-shape';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -138,6 +139,8 @@ export function SettingsClient({
   const [siteGensetCount, setSiteGensetCount]   = useState('');
   const [siteGensetFuel, setSiteGensetFuel]     = useState('');
   const [siteGensetKw, setSiteGensetKw]         = useState('');
+  const [siteContactName, setSiteContactName]   = useState('');
+  const [siteContactEmail, setSiteContactEmail] = useState('');
 
   // Which section of the site drawer is showing. Equipment is only reachable
   // for a saved site, since equipment rows need a site_id to hang off.
@@ -196,6 +199,7 @@ export function SettingsClient({
     setSiteUsesGas(''); setSiteGasUtility(''); setSiteElecUtility('');
     setSiteEmployees(''); setSiteHours('');
     setSiteHasGensets(''); setSiteGensetCount(''); setSiteGensetFuel(''); setSiteGensetKw('');
+    setSiteContactName(''); setSiteContactEmail('');
     setSiteErrors({});
     setSiteDrawerTab('details');
     setSiteDrawerOpen(true);
@@ -220,6 +224,8 @@ export function SettingsClient({
     setSiteGensetCount(numStr(site.backup_generator_count));
     setSiteGensetFuel(site.backup_generator_fuel ?? '');
     setSiteGensetKw(numStr(site.backup_generator_kw));
+    setSiteContactName(site.data_contact_name ?? '');
+    setSiteContactEmail(site.data_contact_email ?? '');
     setSiteErrors({});
     setSiteDrawerTab('details');
     setSiteDrawerOpen(true);
@@ -228,7 +234,14 @@ export function SettingsClient({
   function validateSite() {
     const e: Record<string, string> = {};
     if (!siteName.trim()) e.siteName = 'Site name is required.';
+    // The same shape check the database makes (migration 059), said here as a
+    // sentence rather than a refused save.
+    if (siteContactEmail.trim() && !isEmailAddress(siteContactEmail.trim())) {
+      e.siteContactEmail = 'That does not look like an email address.';
+    }
     setSiteErrors(e);
+    // Both checks are on the details tab: show it, so the message is seen.
+    if (Object.keys(e).length > 0) setSiteDrawerTab('details');
     return Object.keys(e).length === 0;
   }
 
@@ -265,14 +278,29 @@ export function SettingsClient({
       backup_generator_count: numOrNull(siteGensetCount),
       backup_generator_fuel: siteGensetFuel || null,
       backup_generator_kw: numOrNull(siteGensetKw),
+
+      data_contact_name: siteContactName.trim() || null,
+      data_contact_email: siteContactEmail.trim() || null,
     };
 
+    // A refused save keeps the drawer open and says so: closing it would read
+    // as saved while nothing changed.
     if (editingSite) {
-      const { data } = await supabase.from('sites').update(payload).eq('id', editingSite.id).select().single();
-      if (data) setSites((prev) => prev.map((s) => s.id === data.id ? data : s));
+      const { data, error } = await supabase.from('sites').update(payload).eq('id', editingSite.id).select().single();
+      if (error || !data) {
+        setSiteSaving(false);
+        setSiteErrors({ form: error?.message ?? 'The site could not be saved.' });
+        return;
+      }
+      setSites((prev) => prev.map((s) => s.id === data.id ? data : s));
     } else {
-      const { data } = await supabase.from('sites').insert(payload).select().single();
-      if (data) setSites((prev) => [...prev, data]);
+      const { data, error } = await supabase.from('sites').insert(payload).select().single();
+      if (error || !data) {
+        setSiteSaving(false);
+        setSiteErrors({ form: error?.message ?? 'The site could not be saved.' });
+        return;
+      }
+      setSites((prev) => [...prev, data]);
     }
 
     setSiteSaving(false);
@@ -528,6 +556,11 @@ export function SettingsClient({
                         {site.floor_area_sqft && ` · ${site.floor_area_sqft.toLocaleString()} sqft`}
                         {site.employee_count != null && ` · ${site.employee_count.toLocaleString()} employees`}
                       </p>
+                      {site.data_contact_email && (
+                        <p className="text-xs text-gray-400">
+                          Data contact: {site.data_contact_name ? `${site.data_contact_name} · ` : ''}{site.data_contact_email}
+                        </p>
+                      )}
                       {/* Profile facts worth seeing without opening the drawer:
                           they change what data is expected from this site. */}
                       <div className="flex flex-wrap gap-1.5 mt-1.5">
@@ -665,6 +698,27 @@ export function SettingsClient({
                     <p className="text-xs text-gray-400 mt-1">
                       Drives business-unit roll-ups. Unassigned sites are excluded from them.
                     </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* ── Data contact ─────────────────────────────────────────── */}
+              <div className={siteDrawerTab === 'details' ? 'space-y-3 mt-5' : 'hidden'}>
+                <div>
+                  <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide">Data contact</p>
+                  <p className="text-xs text-gray-400 mt-0.5">
+                    Who has this site&apos;s bills. Site requests (Data → Site requests) ask them for each month&apos;s figures.
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Label>Name</Label>
+                    <Input value={siteContactName} onChange={(e) => setSiteContactName(e.target.value)} placeholder="e.g. Dana Ruiz" />
+                  </div>
+                  <div>
+                    <Label>Email</Label>
+                    <Input type="email" value={siteContactEmail} onChange={(e) => setSiteContactEmail(e.target.value)} placeholder="name@company.com" />
+                    {siteErrors.siteContactEmail && <p className="text-xs text-red-600 mt-1">{siteErrors.siteContactEmail}</p>}
                   </div>
                 </div>
               </div>
@@ -814,6 +868,9 @@ export function SettingsClient({
 
               {/* Equipment saves itself row by row, so the site-level footer
                   would be misleading there. */}
+              {siteDrawerTab !== 'equipment' && siteErrors.form && (
+                <p className="text-sm text-red-600 mt-3" role="alert">{siteErrors.form}</p>
+              )}
               {siteDrawerTab !== 'equipment' && (
                 <DialogFooter className="mt-4">
                   <Button variant="outline" onClick={() => setSiteDrawerOpen(false)}>Cancel</Button>

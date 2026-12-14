@@ -153,6 +153,15 @@ soft-deleted rows.
 Water and waste, same raw + normalized pattern (`metric_type` in
 `water`/`waste`). Waste hazard class and disposal method are encoded in
 `source_type` (e.g. `hazardous_incinerated`, `non_hazardous_recycled`).
+Social and governance metrics (`safety`, `workforce`, `training`,
+`governance`, migration 023) use the same table.
+
+A quantity must be above zero, except for counts of rare events (injuries,
+lost days, hires, separations, confirmed corruption cases, grievance reports),
+where zero is a real answer: recording "0 lost-time injuries" is how a month
+with none is told apart from a month nobody reported. The list is
+`ZERO_IS_AN_ANSWER` in `lib/social-metrics-core.ts`; the data review uses the
+same list to leave those zeros unflagged.
 
 ### Reference factor tables (global, cited)
 
@@ -359,6 +368,56 @@ swing, an outlier, a gap) that is that month only. A finding with no month (a
 site with no data, a stream that stopped, an intensity unlike peers) stays
 dismissed until someone reopens it, which is the intent: "meter retired" does
 not need saying every month.
+
+### `site_data_requests` — the monthly ask to each site *(migration 059)*
+
+`sites` gains `data_contact_name` and `data_contact_email`: who has the bills.
+A request asks that contact for one month (`period`, `YYYY-MM`) at one site,
+line by line. `lines` is `[{ key, label, unit }]`, where `key` is the stream as
+the data review names it (`scope2:electricity`, `water:municipal_consumption`).
+By default it is what the site reported in the past year, in the unit it used
+last (`lib/site-request-core.ts`). The contact's name and address are copied
+onto the request, so changing a site's contact later does not rewrite who was
+asked.
+
+Lines can be energy, fuels, water and waste, and the site-level safety,
+workforce and training metrics (hours worked, injuries, headcount, hires and
+separations, training hours). Refrigerants and the organization-level
+governance metrics are never asked of a site.
+
+The contact opens `/site-request/<token>` with no account and sends a figure,
+or "none this month", for every line (`submission`); for a count where zero is
+an answer, the answer is 0. They can attach the bill or ticket to each figure
+(up to 3, 20 in all). Each file goes from their browser straight to the private
+`evidence` bucket through a one-time upload slot, into the request's own folder
+`{organization_id}/site_data_request/{request_id}/`, so the bucket's policies
+(migration 019) let the organization read it and nobody else. Submitting checks
+every named file is in that folder. Accepting records each file as the new
+entry's evidence (`evidence_attachments`), where it already is; cancelling a
+request removes its folder.
+
+Automatic reminders (migration 060): `reminder_interval_days` (null = off) and
+`reminder_max`, set per request when it is sent, follow the supplier survey's
+rule (`lib/survey-reminder-core.ts`): every N days after it was sent or last
+reminded, until the figures come back or the most is reached. Reminders sent
+by hand count toward the most. The daily job that sends survey reminders sends
+these too. That is written with the
+service role, keyed by the token, and only to that request. Nothing reaches
+the entry tables until an editor accepts it: accepting creates the entries
+through `lib/entries.ts` with the editor's session, dated the month's last day,
+`measured` unless the contact marked an estimate, then records what happened
+to each line in `acceptance`. A figure already entered for the month is left
+out unless the editor ticks it.
+
+`status`: `pending` (made, not sent) → `sent` → `submitted` → `accepted`, or
+`cancelled`. One live request per site and month (partial unique index). A
+BEFORE UPDATE trigger keeps the rules a policy cannot: only the link writes
+the submission; accepting first claims the request (stamped with who and when
+from the session) and then records what it did, so two reviewers cannot both
+turn one submission into entries; an accepted request with its record, and a
+cancelled one, never change; the site, month and token never move. Editors and
+admins make, send, cancel and accept; everyone in the organization reads;
+nobody deletes.
 
 ### `audit_log`
 Append-only change history. A generic `record_audit()` trigger records every
@@ -898,6 +957,8 @@ date it was last verified.
 | 053 | Fixes from the December review: `cbam_supplier_factors` UPDATE gets a `WITH CHECK` and may not name another organization's supplier; `delete_business_metric_value()` (a business metric figure could not be deleted before); `import_batches.commit_started_at`, so a batch is committed once |
 | 054 | CBAM certificates: `cbam_certificate_transactions` (bought, surrendered, repurchased, cancelled, per emissions year) and `cbam_holding_checks` (the registry's quarter-end figure); capability map description |
 | 055 | EUDR tracker entry rewritten from the texts as of 8 December 2026 (Delegated Regulation (EU) 2026/2102 in force), only where it still holds the 024 seed wording; feed entry for the amendment |
+| 060 | `site_data_requests.reminder_interval_days/reminder_max`: automatic reminders for site requests, sent by the daily reminder job |
+| 059 | `sites.data_contact_name/email` and `site_data_requests`: monthly figures requested from each site's contact by link, accepted into entries by an editor |
 | 058 | `data_review_decisions`: dismissing a data review finding with a reason, and reopening it; append-only, who and when set by trigger |
 | 057 | Regulatory tracker re-verified on 11 December 2026: the 20 entries still at the 4 September seed date rewritten or re-dated from current sources, only where untouched; ten feed entries (see `docs/REGULATORY_CONTENT.md`, re-verification log) |
 | 056 | `import_batches.column_mapping`: how a file not in BROC's template was read (column matches, values set for every row, month columns, date order, decimal mark, who proposed it), kept with the batch |

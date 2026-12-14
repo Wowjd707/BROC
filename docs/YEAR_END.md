@@ -22,6 +22,10 @@ in January or February. If you closed on estimates, either replace them with
 actuals now or accept them knowingly: the report states what share of Scope 1
 and 2 rests on estimates, and every estimate keeps its method.
 
+**Chase the sites.** Data → Site requests (`/data/requests`) sends each site's
+contact a link for December's figures and shows who has not answered. Remind
+the late ones there, then accept what comes back into entries.
+
 **Run Data Review** (`/data/review`) for the year. It finds silent sites,
 months with no data, month-on-month and year-on-year swings, outliers,
 cross-site intensity differences and likely duplicates. Each finding is a

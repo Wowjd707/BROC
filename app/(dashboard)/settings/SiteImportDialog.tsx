@@ -22,7 +22,8 @@ export function SiteImportDialog({ open, onClose }: { open: boolean; onClose: ()
         <>
           Only the site name is required. Two optional columns change your numbers rather
           than just the record — the template explains both, and the import tells you which
-          sites they affect.
+          sites they affect. A row for a site you already have sets its data contact, if it
+          names one, and changes nothing else.
         </>
       }
       templateHref="/api/sites/template"

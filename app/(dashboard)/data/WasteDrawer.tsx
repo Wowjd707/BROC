@@ -13,6 +13,7 @@ import type { EntryDataQuality } from '@/lib/entry-data-quality';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { wasteToKg, WASTE_UNITS } from '@/lib/conversions';
 import type { EntryPrefill } from '@/lib/review-decisions-core';
+import { WASTE_DISPOSAL_METHODS } from '@/lib/entry-sources';
 
 interface Site { id: string; name: string; }
 interface Props {
@@ -33,25 +34,7 @@ const HAZARD_CLASSES = [
   { value: 'hazardous', label: 'Hazardous' },
 ];
 
-const DISPOSAL_METHODS: Record<string, { value: string; label: string }[]> = {
-  non_hazardous: [
-    { value: 'non_hazardous_recycled',           label: 'Recycled — mixed' },
-    { value: 'non_hazardous_recycled_metals',    label: 'Recycled — metals' },
-    { value: 'non_hazardous_recycled_paper',     label: 'Recycled — paper / cardboard' },
-    { value: 'non_hazardous_recycled_plastics',  label: 'Recycled — plastics' },
-    { value: 'non_hazardous_landfilled',          label: 'Landfilled' },
-    { value: 'non_hazardous_incinerated_energy',  label: 'Incinerated (with energy recovery)' },
-    { value: 'non_hazardous_incinerated',         label: 'Incinerated (no energy recovery)' },
-    { value: 'non_hazardous_composted',           label: 'Composted' },
-    { value: 'non_hazardous_other',               label: 'Other' },
-  ],
-  hazardous: [
-    { value: 'hazardous_treated',    label: 'Treated / Neutralized' },
-    { value: 'hazardous_incinerated', label: 'Incinerated' },
-    { value: 'hazardous_landfilled',  label: 'Landfilled (permitted)' },
-    { value: 'hazardous_other',       label: 'Other' },
-  ],
-};
+const DISPOSAL_METHODS = WASTE_DISPOSAL_METHODS;
 
 
 export function WasteDrawer({ open, onClose, sites, onSaved, initial }: Props) {

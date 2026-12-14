@@ -91,6 +91,25 @@ const BY_KEY = new Map<string, MetricDefinition>(
   SOCIAL_GOVERNANCE_METRICS.map((m) => [`${m.metricType}:${m.sourceType}`, m]),
 );
 
+/**
+ * Metrics that count rare events. For these, zero is a real and usually
+ * welcome answer ("no lost-time injuries in March"), and recording it is how a
+ * month with none is told apart from a month nobody reported. Every other
+ * metric needs a figure above zero: zero hours worked or zero headcount at a
+ * site is a missing figure, not a measurement.
+ */
+export const ZERO_IS_AN_ANSWER = new Set([
+  'safety:recordable_incidents', 'safety:lost_time_incidents', 'safety:restricted_duty_incidents',
+  'safety:lost_days', 'safety:high_consequence_incidents', 'safety:fatalities', 'safety:near_misses',
+  'workforce:new_hires', 'workforce:separations_voluntary', 'workforce:separations_involuntary',
+  'governance:corruption_incidents_confirmed', 'governance:whistleblower_reports',
+  'governance:whistleblower_reports_substantiated',
+]);
+
+export function zeroIsAnAnswer(metricType: string, sourceType: string): boolean {
+  return ZERO_IS_AN_ANSWER.has(`${metricType}:${sourceType}`);
+}
+
 /** The social/governance families. Water and waste keep their existing path. */
 export const SOCIAL_GOVERNANCE_FAMILIES = ['safety', 'workforce', 'training', 'governance'] as const;
 

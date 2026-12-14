@@ -18,7 +18,7 @@ import { EvidenceCell } from '@/components/evidence/EvidencePanel';
 import { evidenceCountKey, type EvidenceRecordType } from '@/lib/evidence-core';
 import { sourceLabel } from '@/lib/source-labels';
 import Link from 'next/link';
-import { Plus, FileText, Droplets, Recycle, Upload, Stethoscope, SlidersHorizontal } from 'lucide-react';
+import { Plus, FileText, Droplets, Recycle, Upload, Stethoscope, SlidersHorizontal, Inbox } from 'lucide-react';
 import type { EmissionEntry, EhsEntry } from '@/lib/supabase/types';
 import { CorrectEntryDialog } from '@/components/entries/CorrectEntryDialog';
 import { EntryRowActions } from '@/components/entries/EntryRowActions';
@@ -260,6 +260,13 @@ export function DataEntryClient({
           >
             <Stethoscope size={14} className="text-emerald-600" />
             Data review
+          </Link>
+          <Link
+            href="/data/requests"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+          >
+            <Inbox size={14} className="text-emerald-600" />
+            Site requests
           </Link>
         </div>
       </div>

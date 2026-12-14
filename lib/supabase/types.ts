@@ -3388,6 +3388,92 @@ export type Database = {
           },
         ]
       }
+      site_data_requests: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          acceptance: Json | null
+          contact_email: string
+          contact_name: string | null
+          created_at: string
+          created_by: string | null
+          due_date: string | null
+          id: string
+          last_reminded_at: string | null
+          lines: Json
+          organization_id: string
+          period: string
+          reminder_count: number
+          reminder_interval_days: number | null
+          reminder_max: number
+          sent_at: string | null
+          site_id: string
+          status: string
+          submission: Json | null
+          submitted_at: string | null
+          token: string
+          updated_at: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          acceptance?: Json | null
+          contact_email: string
+          contact_name?: string | null
+          created_at?: string
+          created_by?: string | null
+          due_date?: string | null
+          id?: string
+          last_reminded_at?: string | null
+          lines: Json
+          organization_id?: string
+          period: string
+          reminder_count?: number
+          reminder_interval_days?: number | null
+          reminder_max?: number
+          sent_at?: string | null
+          site_id: string
+          status?: string
+          submission?: Json | null
+          submitted_at?: string | null
+          token?: string
+          updated_at?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          acceptance?: Json | null
+          contact_email?: string
+          contact_name?: string | null
+          created_at?: string
+          created_by?: string | null
+          due_date?: string | null
+          id?: string
+          last_reminded_at?: string | null
+          lines?: Json
+          organization_id?: string
+          period?: string
+          reminder_count?: number
+          reminder_interval_days?: number | null
+          reminder_max?: number
+          sent_at?: string | null
+          site_id?: string
+          status?: string
+          submission?: Json | null
+          submitted_at?: string | null
+          token?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_data_requests_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sites: {
         Row: {
           address: string | null
@@ -3399,6 +3485,8 @@ export type Database = {
           city: string | null
           country: string
           created_at: string
+          data_contact_email: string | null
+          data_contact_name: string | null
           electric_utility: string | null
           employee_count: number | null
           floor_area_sqft: number | null
@@ -3429,6 +3517,8 @@ export type Database = {
           city?: string | null
           country?: string
           created_at?: string
+          data_contact_email?: string | null
+          data_contact_name?: string | null
           electric_utility?: string | null
           employee_count?: number | null
           floor_area_sqft?: number | null
@@ -3459,6 +3549,8 @@ export type Database = {
           city?: string | null
           country?: string
           created_at?: string
+          data_contact_email?: string | null
+          data_contact_name?: string | null
           electric_utility?: string | null
           employee_count?: number | null
           floor_area_sqft?: number | null
@@ -4264,6 +4356,7 @@ export const Constants = {
 export type Organization      = Database['public']['Tables']['organizations']['Row'];
 export type AppUser           = Database['public']['Tables']['users']['Row'];
 export type DataReviewDecision = Database['public']['Tables']['data_review_decisions']['Row'];
+export type SiteDataRequest = Database['public']['Tables']['site_data_requests']['Row'];
 export type Site              = Database['public']['Tables']['sites']['Row'];
 export type SiteEquipment     = Database['public']['Tables']['site_equipment']['Row'];
 export type EmissionEntry     = Database['public']['Tables']['emission_entries']['Row'];

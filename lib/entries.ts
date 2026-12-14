@@ -13,6 +13,7 @@ import {
   METRIC_FAMILIES,
   isSocialGovernanceFamily,
   getMetricDefinition,
+  zeroIsAnAnswer,
   type MetricFamily,
 } from './social-metrics-core';
 import { getCustomFactor } from './custom-factors';
@@ -144,9 +145,17 @@ async function resolveAuthContext(): Promise<EntryResult<AuthContext>> {
   };
 }
 
-function validateCommon(input: { siteId?: string; quantity?: number; unit?: string; entryDate?: string }): string | null {
+function validateCommon(
+  input: { siteId?: string; quantity?: number; unit?: string; entryDate?: string },
+  options: { zeroAllowed?: boolean } = {},
+): string | null {
   if (!input.siteId) return 'A site is required.';
-  if (input.quantity == null || !Number.isFinite(input.quantity) || input.quantity <= 0) {
+  if (input.quantity == null || !Number.isFinite(input.quantity) || input.quantity < 0) {
+    return 'Quantity must be a positive number.';
+  }
+  // Zero is an answer only for counts of rare events (no injuries this month);
+  // for anything metered it is a missing reading (lib/social-metrics-core.ts).
+  if (input.quantity === 0 && !options.zeroAllowed) {
     return 'Quantity must be a positive number.';
   }
   if (!input.unit) return 'A unit is required.';
@@ -580,7 +589,7 @@ async function priceEhs(supabase: Db, input: EhsEntryInput): Promise<EntryResult
     quantity: input.quantity,
     unit: input.unit,
     entryDate: input.entryDate,
-  });
+  }, { zeroAllowed: zeroIsAnAnswer(input.metricType, input.sourceType) });
   if (invalid) return { ok: false, status: 400, error: invalid };
 
   // Checked here rather than left to the CHECK constraint: the raw violation

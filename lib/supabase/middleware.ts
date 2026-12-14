@@ -53,6 +53,8 @@ export async function updateSession(request: NextRequest) {
   const publicRoutes = [
     '/login', '/signup', '/forgot-password', '/survey', '/invite',
     '/api/signup', '/api/survey', '/api/cron', '/auth/callback', '/auth/confirm',
+    // A site contact's monthly request link, and where it sends (migration 059).
+    '/site-request', '/api/site-request',
   ];
   const isPublic = publicRoutes.some((r) => pathname === r || pathname.startsWith(r + '/'));
 

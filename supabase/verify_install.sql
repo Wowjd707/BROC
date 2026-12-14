@@ -511,6 +511,23 @@ checks(sort_key, check_name, status, detail) AS (
           AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_data_review_decisions_before_insert')
       THEN 'PASS' ELSE 'FAIL' END,
     'Without 058, dismissing a data review finding fails, and findings cannot be dismissed. Re-apply 058 if this fails.'
+
+  UNION ALL SELECT 51, 'Site data requests are in place',
+    CASE WHEN (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public' AND c.relrowsecurity
+                  AND c.relname = 'site_data_requests') = 1
+          AND EXISTS (SELECT 1 FROM information_schema.columns
+                       WHERE table_schema = 'public' AND table_name = 'sites' AND column_name = 'data_contact_email')
+          AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_site_data_requests_before_update')
+      THEN 'PASS' ELSE 'FAIL' END,
+    'Without 059, the Site data requests page fails to load and no request can be sent. Re-apply 059 if this fails.'
+
+  UNION ALL SELECT 52, 'Site request reminders are in place',
+    CASE WHEN EXISTS (SELECT 1 FROM information_schema.columns
+                       WHERE table_schema = 'public' AND table_name = 'site_data_requests'
+                         AND column_name = 'reminder_interval_days')
+      THEN 'PASS' ELSE 'FAIL' END,
+    'Without 060, the Site data requests page and the daily reminder job fail. Re-apply 060 if this fails.'
 )
 
 SELECT

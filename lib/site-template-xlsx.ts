@@ -87,6 +87,8 @@ export async function buildSiteTemplate(
     business_unit: unitNames[0] ?? '',
     ownership_percent: 100,
     is_controlled: 'Yes',
+    data_contact_name: 'Dana Ruiz',
+    data_contact_email: 'dana.ruiz@example.com',
   });
   example.font = { name: FONT, italic: true, color: { argb: 'FF9CA3AF' } };
 
@@ -224,10 +226,17 @@ function writeGuide(sheet: ExcelJS.Worksheet, unitNames: string[]): void {
       ? ['import tells you which. It does not create new units.', 'p']
       : ['', 'p'],
     ['', 'p'],
+    ['Data Contact', 'h'],
+    ['Who has the site’s bills. Site requests (Data → Site requests) email them each', 'p'],
+    ['month for the figures. A name needs an email to go with it.', 'p'],
+    ['', 'p'],
     ['Uploading the same list twice is safe', 'h'],
     ['A row whose Site Name already exists is skipped rather than added again, and', 'p'],
     ['reported as skipped. Two sites with the same name would split that site’s', 'p'],
-    ['emissions history across two records.', 'p'],
+    ['emissions history across two records. The one exception: if the row has a', 'p'],
+    ['Data Contact Email, that contact is set on the existing site. So a list of', 'p'],
+    ['just Site Name and the two contact columns fills in contacts for sites you', 'p'],
+    ['already have.', 'p'],
   ];
 
   lines.forEach(([text, kind], i) => {

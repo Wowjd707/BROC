@@ -13,6 +13,7 @@ import type { EntryDataQuality } from '@/lib/entry-data-quality';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { waterToGallons, WATER_UNITS } from '@/lib/conversions';
 import type { EntryPrefill } from '@/lib/review-decisions-core';
+import { WATER_ENTRY_SOURCES } from '@/lib/entry-sources';
 
 interface Site { id: string; name: string; }
 interface Props {
@@ -28,17 +29,7 @@ interface Props {
   initial?: EntryPrefill | null;
 }
 
-// Each source is a withdrawal, a discharge or on-site reuse (lib/water-core.ts
-// classifies them; consumption = withdrawal − discharge). The labels say which.
-const WATER_SOURCES = [
-  { value: 'municipal_consumption',  label: 'Withdrawal — municipal supply' },
-  { value: 'groundwater',            label: 'Withdrawal — groundwater' },
-  { value: 'surface_water',          label: 'Withdrawal — surface water' },
-  { value: 'stormwater',             label: 'Withdrawal — rainwater / stormwater collected' },
-  { value: 'municipal_discharge',    label: 'Discharge — to municipal sewer' },
-  { value: 'treated_discharge',      label: 'Discharge — treated effluent' },
-  { value: 'recycled_water',         label: 'Recycled / reused on site' },
-];
+const WATER_SOURCES = WATER_ENTRY_SOURCES;
 
 
 export function WaterDrawer({ open, onClose, sites, onSaved, initial }: Props) {

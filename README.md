@@ -223,6 +223,13 @@ see [`CONTRIBUTING.md`](CONTRIBUTING.md).
   entries, links to them for correction, opens the form for a missing month,
   or can be dismissed with a reason that is kept, so it is not triaged again
   next month.
+- **Site data requests** (`/data/requests`) — each site gets a data contact
+  (in Settings, the site import, or on the page); once a month, send them a
+  link to a short form asking for what the site reports (electricity, fuels,
+  water, waste, hours worked, injuries, headcount), no account needed. They can
+  attach the bill to each figure. Late ones are reminded automatically; review
+  what comes back beside last month's figures, and accept it into entries, with
+  the bills as their evidence, in one click.
 - **Audit trail** — trigger-based append-only log, CSV export, basis-of-preparation
   appendix on every report, and supporting-document attachments (private
   storage, signed reads) on every record that carries a reported figure.
@@ -337,7 +344,7 @@ cp .env.example .env.local
 
 On a new, empty Supabase project, the quickest way is one paste: open the SQL
 editor, paste the whole of `supabase/install.sql`, and run it. It holds every
-migration (**001–058**) in order, runs as one transaction, refuses to run on a
+migration (**001–060**) in order, runs as one transaction, refuses to run on a
 database that already has BROC, and records what it applied so later upgrades
 know where you are.
 
@@ -488,7 +495,7 @@ lib/                     business logic + Supabase clients (~53 modules)
   supabase/              client/server/service clients + generated types
   *-core.ts              pure, I/O-free logic with paired *-core.test.ts
 supabase/
-  migrations/            001–058, numbered SQL (source of truth for schema)
+  migrations/            001–060, numbered SQL (source of truth for schema)
   install.sql            all migrations as one file, for an empty database (generated)
   seed.sql               standalone demo org
   seed_demo.sql          demo data for your existing org (recommended)

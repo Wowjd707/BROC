@@ -177,3 +177,28 @@ describe('mapSiteRow', () => {
     if (r.ok) expect(r.site.businessUnitName).toBe('Industrial Products');
   });
 });
+
+describe('data contacts', () => {
+  it('maps a contact onto a new site', () => {
+    const r = mapSiteRow({ name: 'Plant 9', data_contact_name: 'Jo', data_contact_email: 'jo@plant.example' }, new Set());
+    expect(r.ok && r.site).toMatchObject({ dataContactName: 'Jo', dataContactEmail: 'jo@plant.example' });
+  });
+
+  it('reads the template\'s own headers and common shorthand', () => {
+    const canon = canonicalizeSiteRow({ site_name: 'P', contact_email: 'a@b.co', contact_name: 'A' });
+    expect(canon).toMatchObject({ data_contact_email: 'a@b.co', data_contact_name: 'A' });
+  });
+
+  it('refuses an address that is not one, and a name with no address', () => {
+    expect(mapSiteRow({ name: 'P', data_contact_email: 'Jo Smith' }, new Set()).ok).toBe(false);
+    const r = mapSiteRow({ name: 'P', data_contact_name: 'Jo' }, new Set());
+    expect(!r.ok && r.error).toMatch(/needs a Data Contact Email/);
+  });
+
+  it('hands back the contact for a site that already exists, and nothing else', () => {
+    const r = mapSiteRow({ name: 'Plant 9', data_contact_email: 'jo@plant.example', floor_area_sqft: '-4' }, new Set(['plant 9']));
+    expect(r).toMatchObject({ ok: false, duplicate: true, contact: { name: null, email: 'jo@plant.example' } });
+    const plain = mapSiteRow({ name: 'Plant 9' }, new Set(['plant 9']));
+    expect(plain).toMatchObject({ duplicate: true, contact: null });
+  });
+});

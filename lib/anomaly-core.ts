@@ -34,6 +34,8 @@
 
 // ─── Inputs ──────────────────────────────────────────────────────────────────
 
+import { ZERO_IS_AN_ANSWER } from './social-metrics-core';
+
 export interface Observation {
   id: string;
   siteId: string;
@@ -62,13 +64,7 @@ export interface Observation {
  * findings were zero injuries. Hours worked, headcount, training hours and
  * board seats are NOT here: a zero or a jump in those is worth a look.
  */
-const EVENT_COUNT_STREAMS = new Set([
-  'safety:recordable_incidents', 'safety:lost_time_incidents', 'safety:restricted_duty_incidents',
-  'safety:lost_days', 'safety:high_consequence_incidents', 'safety:fatalities', 'safety:near_misses',
-  'workforce:new_hires', 'workforce:separations_voluntary', 'workforce:separations_involuntary',
-  'governance:corruption_incidents_confirmed', 'governance:whistleblower_reports',
-  'governance:whistleblower_reports_substantiated',
-]);
+const EVENT_COUNT_STREAMS = ZERO_IS_AN_ANSWER;
 
 export function isEventCountStream(stream: string): boolean {
   return EVENT_COUNT_STREAMS.has(stream);

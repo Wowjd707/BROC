@@ -184,6 +184,10 @@ Supplier-survey invitations and reminders are sent by the app itself, through
 Without them nothing breaks: each invitation keeps a link you can copy and send
 yourself, and the Suppliers page says the email is not set up.
 
+The same settings send **site data requests** (Data → Site requests) and their
+reminders. Without them, make each request without emailing and copy its link
+the same way. The contact's form is at `/site-request/<token>` on `APP_URL`.
+
 **Automatic reminders.** Each survey can chase suppliers who have not
 submitted, every few days up to a set number of times (Suppliers → the survey →
 Manage invitations → Automatic reminders). A daily job sends whatever is due:
@@ -192,6 +196,9 @@ Manage invitations → Automatic reminders). A daily job sends whatever is due:
 GET /api/cron/survey-reminders
 Authorization: Bearer <CRON_SECRET>
 ```
+
+The same job reminds site contacts whose data request has automatic reminders
+on (Data → Site requests), from what is left of the run's 50.
 
 On Vercel, `vercel.json` schedules this once a day; add `CRON_SECRET` to the
 project's environment variables and Vercel sends it with each call. Anywhere
@@ -223,8 +230,8 @@ BROC functions with no outbound network access. Two features degrade:
 - **The AI regulatory watch** will not run. Leave `ANTHROPIC_API_KEY` and
   `OPENAI_API_KEY` unset and the regulatory tracker still works as a reference —
   it simply will not propose its own updates.
-- **Supplier survey email** will not send, and neither will automatic
-  reminders. Leave `RESEND_API_KEY` unset and copy each survey link by hand.
+- **Supplier survey and site request email** will not send, and neither will
+  automatic reminders. Leave `RESEND_API_KEY` unset and copy each link by hand.
 
 Nothing else calls out. Build the image on a connected machine, export it with
 `docker save`, and load it on the target.

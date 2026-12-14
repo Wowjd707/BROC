@@ -282,3 +282,14 @@ describe('inputsFromAggregates', () => {
     expect(rateNamed(deriveRates(inputs), 'trir').value).toBeCloseTo(3.0, 10);
   });
 });
+
+describe('zero as an answer', () => {
+  it('holds for counts of rare events and not for anything metered', async () => {
+    const { zeroIsAnAnswer } = await import('./social-metrics-core');
+    expect(zeroIsAnAnswer('safety', 'lost_time_incidents')).toBe(true);
+    expect(zeroIsAnAnswer('workforce', 'new_hires')).toBe(true);
+    expect(zeroIsAnAnswer('safety', 'hours_worked')).toBe(false);
+    expect(zeroIsAnAnswer('workforce', 'headcount')).toBe(false);
+    expect(zeroIsAnAnswer('water', 'municipal_consumption')).toBe(false);
+  });
+});

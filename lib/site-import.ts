@@ -51,19 +51,20 @@ export async function importSiteFile(
 
   // Both reads are RLS-scoped, so this is the caller's own organization.
   const [{ data: existing }, { data: units }] = await Promise.all([
-    supabase.from('sites').select('name'),
+    supabase.from('sites').select('id, name'),
     supabase.from('business_units').select('id, name'),
   ]);
 
   // Every site, not only the active ones: a soft-deleted site still holds the
   // name, and re-adding it would produce two records for one place.
   const names = new Set((existing ?? []).map((s) => s.name.trim().toLowerCase()));
+  const siteIdByName = new Map((existing ?? []).map((s) => [s.name.trim().toLowerCase(), s.id]));
   const unitIdByName = new Map(
     (units ?? []).map((u) => [u.name.trim().toLowerCase(), u.id]),
   );
 
   const summary: SiteImportSummary = {
-    imported: 0, skipped: 0, failed: 0, errors: [], warnings: [],
+    imported: 0, skipped: 0, contactsUpdated: 0, failed: 0, errors: [], warnings: [],
   };
 
   for (let i = 0; i < rows.length; i++) {
@@ -82,6 +83,22 @@ export async function importSiteFile(
 
     if (!mapped.ok) {
       if ('duplicate' in mapped && mapped.duplicate) {
+        // An existing site: not added again. If the row names a data contact,
+        // filling in contacts is what the file is for, so set it.
+        const siteId = siteIdByName.get((row.name ?? '').trim().toLowerCase());
+        if (mapped.contact && siteId) {
+          const { error } = await supabase
+            .from('sites')
+            .update({ data_contact_name: mapped.contact.name, data_contact_email: mapped.contact.email })
+            .eq('id', siteId);
+          if (error) {
+            summary.failed++;
+            summary.errors.push({ line, message: `${row.name}: the data contact could not be set: ${error.message}` });
+          } else {
+            summary.contactsUpdated++;
+          }
+          continue;
+        }
         summary.skipped++;
         summary.errors.push({ line, message: mapped.error });
       } else {
@@ -123,6 +140,8 @@ export async function importSiteFile(
       business_unit_id: businessUnitId,
       ownership_percent: site.ownershipPercent,
       is_controlled: site.isControlled,
+      data_contact_name: site.dataContactName,
+      data_contact_email: site.dataContactEmail,
     });
 
     if (error) {

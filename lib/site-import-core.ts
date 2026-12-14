@@ -18,9 +18,12 @@
  * a wholly-owned group, wrong for a joint venture.
  */
 
+import { isEmailAddress } from './email-shape';
+
 export const SITE_IMPORT_COLUMNS = [
   'name', 'site_type', 'address', 'city', 'state', 'zip_code', 'country',
   'floor_area_sqft', 'business_unit', 'ownership_percent', 'is_controlled',
+  'data_contact_name', 'data_contact_email',
 ] as const;
 
 export type SiteImportColumn = (typeof SITE_IMPORT_COLUMNS)[number];
@@ -37,6 +40,8 @@ export const SITE_COLUMN_LABELS: Record<SiteImportColumn, string> = {
   business_unit: 'Business Unit',
   ownership_percent: 'Ownership Percent',
   is_controlled: 'Operated Or Controlled',
+  data_contact_name: 'Data Contact Name',
+  data_contact_email: 'Data Contact Email',
 };
 
 export const SITE_IMPORT_HEADERS: string[] =
@@ -87,6 +92,10 @@ const HEADER_ALIASES: Record<string, SiteImportColumn> = {
   ownership: 'ownership_percent',
   operated_or_controlled: 'is_controlled',
   controlled: 'is_controlled',
+  contact_name: 'data_contact_name',
+  contact_email: 'data_contact_email',
+  site_contact_name: 'data_contact_name',
+  site_contact_email: 'data_contact_email',
 };
 
 export function canonicalizeSiteRow(row: Record<string, string>): Record<string, string> {
@@ -112,6 +121,9 @@ export interface MappedSite {
   businessUnitName: string | null;
   ownershipPercent: number;
   isControlled: boolean;
+  /** Who is asked for the site's monthly figures (migration 059). */
+  dataContactName: string | null;
+  dataContactEmail: string | null;
   /** Non-blocking things the operator should see afterwards. */
   warnings: string[];
 }
@@ -119,7 +131,11 @@ export interface MappedSite {
 export type SiteRowResult =
   | { ok: true; site: MappedSite }
   | { ok: false; error: string }
-  | { ok: false; error: string; duplicate: true };
+  /**
+   * An existing site. Not added again; if the row names a data contact, that
+   * contact is what the row is for, so it comes back to be set on the site.
+   */
+  | { ok: false; error: string; duplicate: true; contact: { name: string | null; email: string } | null };
 
 /** Yes / No / TRUE / 1 — whatever a spreadsheet or a person actually produces. */
 function parseBoolean(value: string): boolean | null {
@@ -140,8 +156,22 @@ export function mapSiteRow(
   const name = text('name');
   if (!name) return { ok: false, error: `Missing ${SITE_COLUMN_LABELS.name}.` };
 
+  const contactName = text('data_contact_name') || null;
+  const contactEmail = text('data_contact_email') || null;
+  if (contactEmail && !isEmailAddress(contactEmail)) {
+    return { ok: false, error: `${SITE_COLUMN_LABELS.data_contact_email} "${contactEmail}" is not an email address.` };
+  }
+  if (contactName && !contactEmail) {
+    return { ok: false, error: `${name}: a ${SITE_COLUMN_LABELS.data_contact_name} needs a ${SITE_COLUMN_LABELS.data_contact_email} to be asked at.` };
+  }
+
   if (existingNames.has(name.toLowerCase())) {
-    return { ok: false, duplicate: true, error: `${name} is already one of your sites.` };
+    return {
+      ok: false,
+      duplicate: true,
+      error: `${name} is already one of your sites.`,
+      contact: contactEmail ? { name: contactName, email: contactEmail } : null,
+    };
   }
 
   // Site type accepts the label the dropdown offers or the stored key, and
@@ -242,6 +272,8 @@ export function mapSiteRow(
       businessUnitName: text('business_unit') || null,
       ownershipPercent,
       isControlled,
+      dataContactName: contactName,
+      dataContactEmail: contactEmail,
       warnings,
     },
   };
@@ -251,6 +283,8 @@ export interface SiteImportSummary {
   imported: number;
   /** Already one of your sites; not an error, and not re-added. */
   skipped: number;
+  /** Existing sites whose data contact the file set. */
+  contactsUpdated: number;
   failed: number;
   errors: { line: number; message: string }[];
   /** Things worth seeing that did not stop a row landing. */

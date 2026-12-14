@@ -29,6 +29,8 @@ export interface BulkImportSummaryShape {
   errors: { line: number; message: string }[];
   /** Rows that landed but are worth looking at. Omitted where none can arise. */
   warnings?: { line: number; message: string }[];
+  /** Existing records the file updated in place (site data contacts). Omitted where none can arise. */
+  contactsUpdated?: number;
 }
 
 interface Props {
@@ -113,7 +115,7 @@ export function BulkImportDialog({
 
     const result: BulkImportSummaryShape = await res.json();
     setSummary(result);
-    if (result.imported > 0) router.refresh();
+    if (result.imported > 0 || (result.contactsUpdated ?? 0) > 0) router.refresh();
   }
 
   const inputId = `bulk-import-${importHref.replace(/\W+/g, '-')}`;
@@ -159,6 +161,9 @@ export function BulkImportDialog({
             <div className="space-y-3">
               <div className="flex gap-3">
                 <Stat label="Added" value={summary.imported} tone="emerald" />
+                {(summary.contactsUpdated ?? 0) > 0 && (
+                  <Stat label="Contacts set" value={summary.contactsUpdated!} tone="emerald" />
+                )}
                 <Stat label={skippedLabel} value={summary.skipped} tone="gray" />
                 <Stat label="Could not read" value={summary.failed} tone="red" />
               </div>
