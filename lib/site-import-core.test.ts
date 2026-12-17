@@ -202,3 +202,50 @@ describe('data contacts', () => {
     expect(plain).toMatchObject({ duplicate: true, contact: null });
   });
 });
+
+describe('eGRID subregion (migration 063)', () => {
+  const grid = { subregions: new Set(['SRVC', 'SRTV', 'NWPP']), coveredZips: new Set(['28202']) };
+
+  it('maps the column and its shorthand, upper-cased', () => {
+    const r = mapSiteRow(row({ egrid_subregion: 'srtv' }), none, grid);
+    expect(r.ok && r.site.egridSubregion).toBe('SRTV');
+    expect(canonicalizeSiteRow({ subregion: 'SRVC' }).egrid_subregion).toBe('SRVC');
+    expect(SITE_IMPORT_HEADERS).toContain(SITE_COLUMN_LABELS.egrid_subregion);
+  });
+
+  it('refuses a subregion the factor table does not hold, naming the ones it does', () => {
+    const r = mapSiteRow(row({ egrid_subregion: 'SRXX' }), none, grid);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toMatch(/NWPP, SRTV, SRVC/);
+  });
+
+  it('without the table, checks only the shape and leaves the rest to the database', () => {
+    expect(mapSiteRow(row({ egrid_subregion: 'ABCD' }), none).ok).toBe(true);
+    expect(mapSiteRow(row({ egrid_subregion: 'AB1' }), none).ok).toBe(false);
+  });
+
+  it('warns about a US site whose zip the table does not cover and that names no grid', () => {
+    const r = mapSiteRow(row({ zip_code: '37902' }), none, grid);
+    expect(r.ok && r.site.warnings.some((w) => /37902 is not in the factor table/.test(w))).toBe(true);
+  });
+
+  it('does not warn when the zip is covered, or the site names its grid', () => {
+    const covered = mapSiteRow(row({ zip_code: '28202' }), none, grid);
+    const named = mapSiteRow(row({ zip_code: '37902', egrid_subregion: 'SRTV' }), none, grid);
+    for (const r of [covered, named]) expect(r.ok && r.site.warnings.some((w) => /national average/.test(w))).toBe(false);
+  });
+
+  it('drops a subregion on a site outside the US', () => {
+    const r = mapSiteRow(row({ country: 'Germany', egrid_subregion: 'SRVC' }), none, grid);
+    expect(r.ok && r.site.egridSubregion).toBeNull();
+  });
+
+  it('carries a subregion for an existing site back to be set on it', () => {
+    const r = mapSiteRow(row({ egrid_subregion: 'nwpp' }), new Set(['riverside plant']), grid);
+    expect(r.ok).toBe(false);
+    if (!r.ok && 'duplicate' in r) {
+      expect(r.subregion).toBe('NWPP');
+      expect(r.contact).toBeNull();
+    }
+  });
+});

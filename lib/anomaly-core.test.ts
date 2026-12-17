@@ -559,3 +559,30 @@ describe('analyzeData', () => {
     expect(kinds(report.findings)).toEqual([]);
   });
 });
+
+describe('electricity priced at the US national average (migration 063)', () => {
+  const avg = 'eGRID2023 (US national average)';
+  const priced = (siteId: string, date: string, basis: string | null) => ({ ...obs(siteId, date, 1_000), factorBasis: basis });
+
+  it('raises one finding per site over the year under review, naming the entries and their dates', () => {
+    const r = analyzeData(
+      [priced('s1', '2025-03-31', avg), priced('s1', '2025-09-30', avg), priced('s2', '2025-06-30', 'eGRID2023 (eGRID subregion SRTV)')],
+      [site('s1', 'Knoxville'), site('s2', 'Nashville')],
+      '2025-12',
+    );
+    const grid = r.findings.filter((f) => f.kind === 'grid_national_average');
+    expect(grid).toHaveLength(1);
+    expect(grid[0]).toMatchObject({ siteName: 'Knoxville', severity: 'medium', range: { from: '2025-03-31', to: '2025-09-30' } });
+    expect(grid[0].entryIds).toHaveLength(2);
+  });
+
+  it('ignores entries before the twelve months under review', () => {
+    const r = analyzeData([priced('s1', '2024-11-30', avg)], [site('s1', 'Knoxville')], '2025-12');
+    expect(r.findings.some((f) => f.kind === 'grid_national_average')).toBe(false);
+  });
+
+  it('ignores Scope 1, which has no grid', () => {
+    const r = analyzeData([{ ...priced('s1', '2025-06-30', avg), stream: 'scope1:natural_gas' }], [site('s1', 'K')], '2025-12');
+    expect(r.findings.some((f) => f.kind === 'grid_national_average')).toBe(false);
+  });
+});

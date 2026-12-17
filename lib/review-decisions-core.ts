@@ -194,6 +194,22 @@ export function addMissingHref(f: Finding, today: string): string | null {
   return `/data?${params.toString()}`;
 }
 
+/**
+ * For a finding a recalculation resolves: the Emission factors page with the
+ * site and the entries' dates filled in. Null for anything else.
+ */
+export function recalcHref(f: Finding): string | null {
+  if (f.kind !== 'grid_national_average' || !f.siteId || !f.range) return null;
+  const params = new URLSearchParams({ recalc: '1', site: f.siteId, from: f.range.from, to: f.range.to });
+  return `/data/factors?${params.toString()}#recalculate`;
+}
+
+/** Where a site's settings are edited, for a finding a site setting resolves. */
+export function siteSettingsHref(f: Finding): string | null {
+  if (f.kind !== 'grid_national_average') return null;
+  return '/settings?tab=sites';
+}
+
 // ─── Reading a prefill back on the data page ────────────────────────────────
 
 export interface EntryPrefill {

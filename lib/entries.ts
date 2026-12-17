@@ -24,6 +24,11 @@ import {
   changedFields, patchChangesNothing,
   type CorrectableTable, type CorrectionPatch, type FieldChange,
 } from './entry-correction-core';
+import { closedYears, isInClosedYear, type PeriodEventLike } from './period-close-core';
+import {
+  RECALC_MAX_ENTRIES, asStored, roundLikeColumns, storedFigures, summariseRecalc,
+  type RecalcOutcome, type RecalcRequest, type RecalcSummary,
+} from './recalc-core';
 
 /**
  * Server-side creation of emission and EHS entries.
@@ -269,7 +274,7 @@ async function priceEmission(
   // the caller's org (RLS on the select).
   const { data: site } = await supabase
     .from('sites')
-    .select('id, zip_code, country')
+    .select('id, zip_code, country, egrid_subregion')
     .eq('id', input.siteId)
     .maybeSingle();
   if (!site) return { ok: false, status: 400, error: 'Unknown site.' };
@@ -303,7 +308,9 @@ async function priceEmission(
           locationBasedFactor = customLoc.factor;
           locationFactorSource = customLoc.source;
         } else {
-          const loc = await getScope2LocationFactor({ zipCode: site.zip_code, country: site.country });
+          const loc = await getScope2LocationFactor({
+            zipCode: site.zip_code, country: site.country, egridSubregion: site.egrid_subregion,
+          });
           if (loc) {
             locationBasedFactor = loc.factor;
             // The basis travels with the source, so an entry priced at the US
@@ -691,17 +698,12 @@ const keep = <T,>(given: T | undefined, current: T): T => (given === undefined ?
 const num = (v: unknown): number | undefined => (v == null ? undefined : Number(v));
 const str = (v: unknown): string | undefined => (v == null ? undefined : String(v));
 
-export async function correctEmissionEntry(id: string, p: CorrectionPatch): Promise<EntryResult<CorrectionResult>> {
-  const auth = await resolveAuthContext();
-  if (!auth.ok) return auth;
-  const supabase = await createServerClient();
-  const loaded = await loadForCorrection(supabase, 'emission_entries', id);
-  if (!loaded.ok) return loaded;
-  const row = loaded.data;
-  if (patchChangesNothing('emission_entries', row, p)) {
-    return { ok: false, status: 400, error: 'Nothing would change. Edit a value before saving the correction.' };
-  }
-  const input: EmissionEntryInput = {
+/**
+ * The activity data a stored emission entry was entered with, with a patch's
+ * changes applied: what priceEmission needs to price it again.
+ */
+function emissionInputFromRow(row: Record<string, unknown>, p: Partial<CorrectionPatch> = {}): EmissionEntryInput {
+  return {
     siteId: keep(p.siteId ?? undefined, String(row.site_id)),
     scope: row.scope as EmissionEntryInput['scope'],
     sourceType: String(row.source_type),
@@ -717,6 +719,19 @@ export async function correctEmissionEntry(id: string, p: CorrectionPatch): Prom
     estimationMethod: keep(p.estimationMethod, (row.estimation_method as string | null) ?? null) ?? undefined,
     notes: keep(p.notes, (row.notes as string | null) ?? null) ?? undefined,
   };
+}
+
+export async function correctEmissionEntry(id: string, p: CorrectionPatch): Promise<EntryResult<CorrectionResult>> {
+  const auth = await resolveAuthContext();
+  if (!auth.ok) return auth;
+  const supabase = await createServerClient();
+  const loaded = await loadForCorrection(supabase, 'emission_entries', id);
+  if (!loaded.ok) return loaded;
+  const row = loaded.data;
+  if (patchChangesNothing('emission_entries', row, p)) {
+    return { ok: false, status: 400, error: 'Nothing would change. Edit a value before saving the correction.' };
+  }
+  const input = emissionInputFromRow(row, p);
   const priced = await priceEmission(supabase, input);
   if (!priced.ok) return priced;
   return writeCorrection('emission_entries', id, row, priced.data, auth.data, p.reason, '*, sites(name)');
@@ -805,4 +820,86 @@ export async function deleteEntry(table: CorrectableTable, id: string): Promise<
   if (error) return writeError(error);
   if (!data) return { ok: false, status: 404, error: 'That entry does not exist, or has been deleted.' };
   return { ok: true, data: { id } };
+}
+
+// ─── Recalculating entries at current factors ────────────────────────────────
+//
+// See lib/recalc-core.ts. A preview writes nothing; apply writes each entry
+// whose figures move as a correction, with the reason given.
+
+export async function recalculateEmissionEntries(
+  req: RecalcRequest,
+): Promise<EntryResult<{ summary: RecalcSummary; outcomes: RecalcOutcome[] }>> {
+  const auth = await resolveAuthContext();
+  if (!auth.ok) return auth;
+  const supabase = await createServerClient();
+
+  let query = supabase
+    .from('emission_entries')
+    .select('*, sites(name)')
+    .is('deleted_at', null)
+    .gte('entry_date', req.from)
+    .lte('entry_date', req.to)
+    .order('entry_date')
+    .order('id')
+    .limit(RECALC_MAX_ENTRIES + 1);
+  if (req.siteIds) query = query.in('site_id', req.siteIds);
+  const { data, error } = await query;
+  if (error) return { ok: false, status: 500, error: error.message };
+
+  // A closed year refuses the write in the database anyway; knowing which
+  // years are closed lets the preview say so before anyone presses Apply.
+  const [{ data: org }, { data: events }] = await Promise.all([
+    supabase.from('organizations').select('reporting_year_start').eq('id', auth.data.organizationId).maybeSingle(),
+    supabase.from('reporting_period_events').select('year, action, seq').order('seq'),
+  ]);
+  const fyStart = Number((org as { reporting_year_start?: number } | null)?.reporting_year_start ?? 1);
+  const closed = closedYears((events ?? []) as PeriodEventLike[]);
+
+  const rows = (data ?? []) as Record<string, unknown>[];
+  const truncated = rows.length > RECALC_MAX_ENTRIES;
+  const outcomes: RecalcOutcome[] = [];
+
+  for (const row of rows.slice(0, RECALC_MAX_ENTRIES)) {
+    const base = {
+      id: String(row.id),
+      siteId: String(row.site_id),
+      siteName: (row.sites as { name?: string } | null)?.name ?? '',
+      entryDate: String(row.entry_date),
+      scope: row.scope as 'scope1' | 'scope2',
+      sourceType: String(row.source_type),
+      before: storedFigures(row),
+    };
+    const priced = await priceEmission(supabase, emissionInputFromRow(row));
+    if (!priced.ok) {
+      outcomes.push({ ...base, status: 'failed', error: priced.error });
+      continue;
+    }
+    const fields = roundLikeColumns(priced.data as Record<string, unknown>);
+    const after = asStored(storedFigures(fields));
+    const moved = changedFields('emission_entries', row, { ...row, ...fields }).length > 0;
+    if (!moved) {
+      outcomes.push({ ...base, status: 'unchanged', after: base.before });
+      continue;
+    }
+    if (isInClosedYear(base.entryDate, closed, fyStart)) {
+      outcomes.push({ ...base, status: 'locked', after });
+      continue;
+    }
+    if (req.apply) {
+      const written = await writeCorrection(
+        'emission_entries', base.id, row, priced.data, auth.data, req.reason ?? 'Recalculated at current factors', 'id',
+      );
+      if (!written.ok) {
+        outcomes.push({ ...base, status: 'failed', after, error: written.error });
+        continue;
+      }
+    }
+    outcomes.push({ ...base, status: 'changed', after });
+  }
+
+  return {
+    ok: true,
+    data: { summary: summariseRecalc(outcomes, { truncated, applied: req.apply }), outcomes },
+  };
 }

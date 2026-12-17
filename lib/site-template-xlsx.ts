@@ -73,8 +73,8 @@ export async function buildSiteTemplate(
     to: { row: 1, column: SITE_IMPORT_COLUMNS.length },
   };
 
-  // A realistic example, with a zip that the seeded factor set actually covers
-  // so the row demonstrates the case that calculates properly.
+  // A realistic example that names its grid, so the row demonstrates the case
+  // that calculates properly. Greenville, SC is on SRVC (Duke Energy Carolinas).
   const example = data.addRow({
     name: `Riverside Plant (${SITE_EXAMPLE_ROW_NOTE})`,
     site_type: 'Manufacturing',
@@ -89,6 +89,7 @@ export async function buildSiteTemplate(
     is_controlled: 'Yes',
     data_contact_name: 'Dana Ruiz',
     data_contact_email: 'dana.ruiz@example.com',
+    egrid_subregion: 'SRVC',
   });
   example.font = { name: FONT, italic: true, color: { argb: 'FF9CA3AF' } };
 
@@ -123,6 +124,7 @@ export async function buildSiteTemplate(
           showErrorMessage: false,
         };
       }
+      if (c === 'egrid_subregion') cell.numFmt = '@';
       if (c === 'zip_code') {
         // Text, not number: 01234 must not become 1234, and a zip is an
         // identifier rather than a quantity.
@@ -199,12 +201,15 @@ function writeGuide(sheet: ExcelJS.Worksheet, unitNames: string[]): void {
     ['', 'p'],
     ['Only Site Name is required — but two optional columns change your numbers', 'h'],
     ['', 'p'],
-    ['Zip Code selects the electricity emission factor', 'h'],
-    ['Scope 2 electricity resolves by zip code first, then by eGRID subregion, then', 'p'],
-    ['falls back to the US national average. A site with no zip still calculates —', 'p'],
-    ['it just calculates against the national average, which for a plant on a', 'p'],
-    ['coal-heavy or a hydro-heavy grid is wrong by a wide margin and wrong quietly.', 'p'],
-    ['The import warns you which sites this applies to.', 'p'],
+    ['eGRID Subregion selects the electricity emission factor', 'h'],
+    ['A US site\'s electricity is priced on the eGRID subregion named here (SRVC,', 'p'],
+    ['RFCW, NWPP...). Without one, BROC tries the zip code against a short table,', 'p'],
+    ['then falls back to the US national average, which for a plant on a', 'p'],
+    ['coal-heavy or a hydro-heavy grid is wrong by 20% or more. To find a site\'s', 'p'],
+    ['subregion, enter its zip in EPA\'s Power Profiler:', 'p'],
+    ['  https://www.epa.gov/egrid/power-profiler', 'p'],
+    ['The import warns you which sites have no subregion. Re-upload the file with', 'p'],
+    ['the column filled in to set it on sites you have already added.', 'p'],
     ['', 'p'],
     ['Ownership Percent and Operated Or Controlled decide whether a site counts', 'h'],
     ['Which of the two is used depends on your consolidation approach in Settings:', 'p'],

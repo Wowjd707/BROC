@@ -64,8 +64,10 @@ describe('migration 038: reference factors match their cited sources', () => {
       `SELECT refrigerant_code, gwp_100_year, is_montreal_protocol FROM refrigerant_factors
        WHERE refrigerant_code IN ('R-404A', 'R-410A', 'R-22', 'R-134a')`)).rows;
     const by = Object.fromEntries(rows.map((r) => [r.refrigerant_code, r]));
-    expect(Number(by['R-404A'].gwp_100_year)).toBe(4728);
-    expect(Number(by['R-410A'].gwp_100_year)).toBe(2256);
+    // Unrounded since 063: 0.44 × 3740 + 0.52 × 5810 + 0.04 × 1526, and
+    // 0.5 × 771 + 0.5 × 3740 (038 stored 4728 and 2256).
+    expect(Number(by['R-404A'].gwp_100_year)).toBeCloseTo(4727.84, 6);
+    expect(Number(by['R-410A'].gwp_100_year)).toBeCloseTo(2255.5, 6);
     expect(by['R-22'].is_montreal_protocol).toBe(true);
     expect(by['R-134a'].is_montreal_protocol).toBe(false);
   });

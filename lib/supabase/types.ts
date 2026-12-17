@@ -3505,6 +3505,7 @@ export type Database = {
           created_at: string
           data_contact_email: string | null
           data_contact_name: string | null
+          egrid_subregion: string | null
           electric_utility: string | null
           employee_count: number | null
           floor_area_sqft: number | null
@@ -3537,6 +3538,7 @@ export type Database = {
           created_at?: string
           data_contact_email?: string | null
           data_contact_name?: string | null
+          egrid_subregion?: string | null
           electric_utility?: string | null
           employee_count?: number | null
           floor_area_sqft?: number | null
@@ -3569,6 +3571,7 @@ export type Database = {
           created_at?: string
           data_contact_email?: string | null
           data_contact_name?: string | null
+          egrid_subregion?: string | null
           electric_utility?: string | null
           employee_count?: number | null
           floor_area_sqft?: number | null

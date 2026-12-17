@@ -24,7 +24,7 @@ import { CorrectEntryDialog } from '@/components/entries/CorrectEntryDialog';
 import { EntryRowActions } from '@/components/entries/EntryRowActions';
 import { isInClosedYear, reportingYearOf, yearLabel } from '@/lib/period-close-core';
 
-interface Site { id: string; name: string; city: string | null; state: string | null; zip_code: string | null; }
+interface Site { id: string; name: string; city: string | null; state: string | null; zip_code: string | null; country?: string | null; egrid_subregion?: string | null; }
 interface RefrigerantFactor { refrigerant_code: string; refrigerant_name: string; gwp_100_year: number; is_montreal_protocol?: boolean; }
 
 interface Props {

@@ -4,11 +4,12 @@
  * Two fields here are not the harmless metadata they look like, and both are
  * called out in the template's instructions as well as here.
  *
- * **Zip code decides the electricity factor.** getScope2LocationFactor() resolves
- * zip → eGRID subregion → national average, in that order. A site with no zip,
- * or a zip the factor set does not cover, therefore still calculates — it just
- * calculates against the national average, which for a plant on a coal-heavy or
- * a hydro-heavy grid is wrong by a wide margin and wrong silently.
+ * **The grid decides the electricity factor.** getScope2LocationFactor() prices
+ * a US site on the eGRID subregion it names, else its zip in the factor table,
+ * else the US national average. The zip table is short, so a site with no
+ * subregion usually lands on the national average, which for a plant on a
+ * coal-heavy or a hydro-heavy grid is wrong by a wide margin. The import warns
+ * about every such site (migration 063).
  *
  * **Ownership and control decide whether a site counts at all.** Which of the
  * two is used depends on the organization's consolidation approach: equity share
@@ -19,11 +20,13 @@
  */
 
 import { isEmailAddress } from './email-shape';
+import { isUsSite } from './country-core';
+import { isSubregionShape } from './grid-core';
 
 export const SITE_IMPORT_COLUMNS = [
   'name', 'site_type', 'address', 'city', 'state', 'zip_code', 'country',
   'floor_area_sqft', 'business_unit', 'ownership_percent', 'is_controlled',
-  'data_contact_name', 'data_contact_email',
+  'data_contact_name', 'data_contact_email', 'egrid_subregion',
 ] as const;
 
 export type SiteImportColumn = (typeof SITE_IMPORT_COLUMNS)[number];
@@ -42,6 +45,7 @@ export const SITE_COLUMN_LABELS: Record<SiteImportColumn, string> = {
   is_controlled: 'Operated Or Controlled',
   data_contact_name: 'Data Contact Name',
   data_contact_email: 'Data Contact Email',
+  egrid_subregion: 'eGRID Subregion',
 };
 
 export const SITE_IMPORT_HEADERS: string[] =
@@ -96,6 +100,9 @@ const HEADER_ALIASES: Record<string, SiteImportColumn> = {
   contact_email: 'data_contact_email',
   site_contact_name: 'data_contact_name',
   site_contact_email: 'data_contact_email',
+  subregion: 'egrid_subregion',
+  grid_subregion: 'egrid_subregion',
+  egrid: 'egrid_subregion',
 };
 
 export function canonicalizeSiteRow(row: Record<string, string>): Record<string, string> {
@@ -124,6 +131,8 @@ export interface MappedSite {
   /** Who is asked for the site's monthly figures (migration 059). */
   dataContactName: string | null;
   dataContactEmail: string | null;
+  /** The eGRID subregion electricity is priced on (migration 063). */
+  egridSubregion: string | null;
   /** Non-blocking things the operator should see afterwards. */
   warnings: string[];
 }
@@ -135,7 +144,22 @@ export type SiteRowResult =
    * An existing site. Not added again; if the row names a data contact, that
    * contact is what the row is for, so it comes back to be set on the site.
    */
-  | { ok: false; error: string; duplicate: true; contact: { name: string | null; email: string } | null };
+  | {
+    ok: false; error: string; duplicate: true;
+    contact: { name: string | null; email: string } | null;
+    /** A subregion the row names for the existing site, to be set on it. */
+    subregion: string | null;
+  };
+
+/**
+ * What the import checks a subregion and a zip against: the reference table's
+ * subregions and the zips it covers. Without it only the shape is checked
+ * and the database has the last word.
+ */
+export interface GridReference {
+  subregions: Set<string>;
+  coveredZips: Set<string>;
+}
 
 /** Yes / No / TRUE / 1 — whatever a spreadsheet or a person actually produces. */
 function parseBoolean(value: string): boolean | null {
@@ -148,6 +172,7 @@ function parseBoolean(value: string): boolean | null {
 export function mapSiteRow(
   input: Record<string, string>,
   existingNames: Set<string>,
+  grid?: GridReference,
 ): SiteRowResult {
   const row = canonicalizeSiteRow(input);
   const text = (key: SiteImportColumn): string => (row[key] ?? '').trim();
@@ -165,12 +190,27 @@ export function mapSiteRow(
     return { ok: false, error: `${name}: a ${SITE_COLUMN_LABELS.data_contact_name} needs a ${SITE_COLUMN_LABELS.data_contact_email} to be asked at.` };
   }
 
+  const subregionRaw = text('egrid_subregion').toUpperCase();
+  if (subregionRaw) {
+    const known = grid ? grid.subregions.has(subregionRaw) : isSubregionShape(subregionRaw);
+    if (!known) {
+      return {
+        ok: false,
+        error: `${name}: unknown ${SITE_COLUMN_LABELS.egrid_subregion} "${subregionRaw}". `
+          + (grid && grid.subregions.size > 0
+            ? `Expected one of: ${[...grid.subregions].sort().join(', ')}.`
+            : 'Expected a four-letter eGRID code such as SRVC.'),
+      };
+    }
+  }
+
   if (existingNames.has(name.toLowerCase())) {
     return {
       ok: false,
       duplicate: true,
       error: `${name} is already one of your sites.`,
       contact: contactEmail ? { name: contactName, email: contactEmail } : null,
+      subregion: subregionRaw || null,
     };
   }
 
@@ -236,13 +276,19 @@ export function mapSiteRow(
   const zipCode = text('zip_code');
   const country = text('country') || 'USA';
 
-  // Warned, never blocked. A site with no zip still calculates — against the
-  // national average — and that is a judgement for the person who knows whether
-  // this site's grid resembles the national one, not for an importer.
-  if (!zipCode && country.toUpperCase() === 'USA') {
+  // Warned, never blocked. A US site that names no subregion and whose zip the
+  // table does not cover still calculates, against the national average, and
+  // whether that is close enough is a judgement for the person who knows the
+  // site, not for an importer. A subregion outside the US is dropped: it means
+  // nothing off the US grid.
+  const us = isUsSite(country);
+  const egridSubregion = us && subregionRaw ? subregionRaw : null;
+  if (us && !egridSubregion && !(zipCode && grid?.coveredZips.has(zipCode))) {
     warnings.push(
-      `${name}: no ${SITE_COLUMN_LABELS.zip_code}, so electricity will use the national average `
-      + 'rather than this site’s grid.',
+      `${name}: no ${SITE_COLUMN_LABELS.egrid_subregion}`
+      + (zipCode ? ` and zip ${zipCode} is not in the factor table` : ` and no ${SITE_COLUMN_LABELS.zip_code}`)
+      + ', so electricity will use the US national average rather than this site’s grid. '
+      + 'Look the zip up in EPA’s Power Profiler and set the subregion.',
     );
   }
   if (!floorAreaSqft) {
@@ -274,6 +320,7 @@ export function mapSiteRow(
       isControlled,
       dataContactName: contactName,
       dataContactEmail: contactEmail,
+      egridSubregion,
       warnings,
     },
   };
@@ -285,6 +332,8 @@ export interface SiteImportSummary {
   skipped: number;
   /** Existing sites whose data contact the file set. */
   contactsUpdated: number;
+  /** Existing sites whose eGRID subregion the file set. */
+  subregionsUpdated: number;
   failed: number;
   errors: { line: number; message: string }[];
   /** Things worth seeing that did not stop a row landing. */

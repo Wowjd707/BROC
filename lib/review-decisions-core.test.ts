@@ -3,6 +3,7 @@ import type { Finding } from './anomaly-core';
 import {
   latestDecisions, splitFindings, countBySeverity, parseDecisionInput,
   streamHome, entriesHref, addMissingHref, parsePrefill, lastDayOfMonth, MAX_FOCUS_IDS,
+  recalcHref, siteSettingsHref,
   type DecisionEvent,
 } from './review-decisions-core';
 
@@ -114,5 +115,25 @@ describe('where a finding leads', () => {
     expect(lastDayOfMonth('2028-02')).toBe('2028-02-29');
     expect(lastDayOfMonth('2026-02')).toBe('2026-02-28');
     expect(lastDayOfMonth('2026-12')).toBe('2026-12-31');
+  });
+});
+
+describe('the grid finding (migration 063)', () => {
+  it('links to the site settings and to a recalculation over the entries it names', () => {
+    const f = finding({
+      kind: 'grid_national_average', period: null, entryIds: ['a', 'b'],
+      range: { from: '2025-01-31', to: '2025-11-30' },
+    });
+    expect(siteSettingsHref(f)).toBe('/settings?tab=sites');
+    const href = recalcHref(f)!;
+    const u = new URL(href, 'http://x');
+    expect(u.pathname).toBe('/data/factors');
+    expect(Object.fromEntries(u.searchParams)).toEqual({ recalc: '1', site: 'site-1', from: '2025-01-31', to: '2025-11-30' });
+  });
+
+  it('offers neither for any other finding', () => {
+    const f = finding({ kind: 'value_outlier', range: { from: '2025-01-01', to: '2025-01-31' } });
+    expect(recalcHref(f)).toBeNull();
+    expect(siteSettingsHref(f)).toBeNull();
   });
 });

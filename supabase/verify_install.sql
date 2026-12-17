@@ -541,6 +541,15 @@ checks(sort_key, check_name, status, detail) AS (
           AND EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'claim_ai_call')
       THEN 'PASS' ELSE 'FAIL' END,
     'Without 062, AI requests are not counted against AI_DAILY_LIMIT (they still work). Re-apply 062 if this fails.'
+
+  UNION ALL SELECT 55, 'Sites can name their electricity grid',
+    CASE WHEN EXISTS (SELECT 1 FROM information_schema.columns
+                       WHERE table_schema = 'public' AND table_name = 'sites' AND column_name = 'egrid_subregion')
+          AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_sites_egrid_subregion')
+          AND (SELECT numeric_scale FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'refrigerant_factors' AND column_name = 'gwp_100_year') = 4
+      THEN 'PASS' ELSE 'FAIL' END,
+    'Without 063, Settings and the site import fail to save a site, and refrigerant blends keep rounded GWPs. Re-apply 063 if this fails.'
 )
 
 SELECT

@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CustomFactorImportDialog } from './CustomFactorImportDialog';
+import { RecalculatePanel } from './RecalculatePanel';
 import { EvidenceCell } from '@/components/evidence/EvidencePanel';
 import { evidenceCountKey } from '@/lib/evidence-core';
 import Link from 'next/link';
@@ -241,6 +242,8 @@ export function FactorsClient({
         Custom factors take precedence over the global reference tables when an entry is saved.
         Where no custom factor applies for the activity date, the platform falls back to the built-in factor.
       </div>
+
+      {canEdit && <RecalculatePanel sites={sites} />}
 
       {factors.length === 0 ? (
         <Card>

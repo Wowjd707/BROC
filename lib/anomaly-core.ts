@@ -35,6 +35,7 @@
 // ─── Inputs ──────────────────────────────────────────────────────────────────
 
 import { ZERO_IS_AN_ANSWER } from './social-metrics-core';
+import { pricedAtNationalAverage } from './grid-core';
 
 export interface Observation {
   id: string;
@@ -54,6 +55,11 @@ export interface Observation {
    * See isEventCountStream.
    */
   eventCount?: boolean;
+  /**
+   * Scope 2 only: the stored location-factor source, which names the basis it
+   * was priced on ("eGRID2023 (US national average)"). See detectGridFallback.
+   */
+  factorBasis?: string | null;
 }
 
 /**
@@ -126,7 +132,8 @@ export type AnomalyKind =
   | 'intensity_outlier'
   | 'duplicate_entry'
   | 'zero_quantity'
-  | 'future_dated';
+  | 'future_dated'
+  | 'grid_national_average';
 
 export type Severity = 'high' | 'medium' | 'low';
 
@@ -148,6 +155,8 @@ export interface Finding {
   /** The numbers behind the claim. Never a bare assertion. */
   basis: { label: string; value: string }[];
   entryIds: string[];
+  /** The dates the named entries span, when a remedy acts on a range. */
+  range?: { from: string; to: string };
 }
 
 export const ANOMALY_KIND_LABELS: Record<AnomalyKind, string> = {
@@ -161,6 +170,7 @@ export const ANOMALY_KIND_LABELS: Record<AnomalyKind, string> = {
   duplicate_entry: 'Possible duplicate',
   zero_quantity: 'Zero quantity',
   future_dated: 'After the review period',
+  grid_national_average: 'Priced at the US average grid',
 };
 
 // ─── Small statistics ────────────────────────────────────────────────────────
@@ -825,6 +835,55 @@ export function detectEntryIssues(observations: Observation[], ctx: Context): Fi
   return findings;
 }
 
+/**
+ * US electricity priced at the national average because the site names no
+ * eGRID subregion and its ZIP is not in the factor table. The figure is real
+ * but not this site's: subregions run from about half to about double the
+ * average. One finding per site, over the twelve months under review.
+ */
+export function detectGridFallback(observations: Observation[], ctx: Context): Finding[] {
+  const fromMonth = shiftMonth(ctx.asOfMonth, -11);
+  const bySite = new Map<string, Observation[]>();
+  for (const o of observations) {
+    if (!o.stream.startsWith('scope2:') || !pricedAtNationalAverage(o.factorBasis)) continue;
+    const m = monthOf(o.entryDate);
+    if (m < fromMonth || m > ctx.asOfMonth) continue;
+    const list = bySite.get(o.siteId) ?? [];
+    list.push(o);
+    bySite.set(o.siteId, list);
+  }
+
+  const findings: Finding[] = [];
+  for (const [siteId, list] of bySite) {
+    list.sort((a, b) => a.entryDate.localeCompare(b.entryDate));
+    const kwh = list.reduce((sum, o) => sum + o.quantity, 0);
+    findings.push(
+      finding(ctx, siteId, {
+        id: `grid_national_average:${siteId}`,
+        kind: 'grid_national_average',
+        severity: 'medium',
+        stream: list[0].stream,
+        streamLabel: list[0].streamLabel,
+        period: null,
+        headline: `Electricity priced at the US national average grid`,
+        detail:
+          'This site names no eGRID subregion and its ZIP is not in the factor table, so its electricity ' +
+          'was priced at the US average. Its own grid can be half that or double it. Set the site\'s ' +
+          'subregion in Settings → Sites, then recalculate these entries.',
+        basis: [
+          { label: 'Entries', value: String(list.length) },
+          { label: 'Electricity', value: num(kwh, list[0].unit) },
+          { label: 'From', value: list[0].entryDate },
+          { label: 'To', value: list[list.length - 1].entryDate },
+        ],
+        entryIds: list.map((o) => o.id),
+        range: { from: list[0].entryDate, to: list[list.length - 1].entryDate },
+      }),
+    );
+  }
+  return findings;
+}
+
 // ─── Orchestration ───────────────────────────────────────────────────────────
 
 /** An entry a finding points at, as it was entered — for showing beside the finding. */
@@ -878,6 +937,7 @@ export function analyzeData(
     ...detectValueOutliers(series, ctx),
     ...intensity.findings,
     ...detectEntryIssues(observations, ctx),
+    ...detectGridFallback(observations, ctx),
   ].sort((a, b) => {
     const bySeverity = SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity];
     if (bySeverity !== 0) return bySeverity;

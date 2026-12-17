@@ -38,6 +38,7 @@ interface EmissionRow {
   quantity: number;
   unit: string;
   notes: string | null;
+  location_factor_source: string | null;
 }
 
 interface EhsRow {
@@ -117,7 +118,7 @@ export async function buildAnomalyReport(
     fetchAll((from, to) => applyScope(
       supabase
         .from('emission_entries')
-        .select('id, site_id, scope, source_type, entry_date, quantity, unit, quantity_normalized, unit_normalized, notes')
+        .select('id, site_id, scope, source_type, entry_date, quantity, unit, quantity_normalized, unit_normalized, notes, location_factor_source')
         .is('deleted_at', null)
         .gte('entry_date', startDate)
         .lt('entry_date', endDate),
@@ -147,7 +148,7 @@ export async function buildAnomalyReport(
   for (const row of ((emissions ?? []) as unknown as EmissionRow[])) {
     const label = `${sourceLabel(row.source_type)} (${SCOPE_LABEL[row.scope] ?? row.scope})`;
     const obs = toObservation(row, `${row.scope}:${row.source_type}`, label);
-    if (obs) observations.push(obs);
+    if (obs) observations.push({ ...obs, factorBasis: row.location_factor_source });
   }
 
   for (const row of ((ehs ?? []) as unknown as EhsRow[])) {

@@ -20,6 +20,7 @@ export default async function SettingsPage() {
     { data: groupMembers },
     { data: refrigerants },
     { data: denominators },
+    { data: gridRows },
   ] = await Promise.all([
     supabase
       .from('users')
@@ -55,7 +56,22 @@ export default async function SettingsPage() {
       .select('metric_key, label, description, unit, category, aggregation, is_denominator, display_order, organization_id')
       .eq('is_active', true)
       .order('display_order'),
+    // The grids a US site can be priced on (migration 063), the ZIPs the
+    // table covers, and the national average a site falls back to.
+    supabase
+      .from('scope2_emission_factors')
+      .select('geographic_scope, geographic_identifier, co2e_factor')
+      .eq('factor_type', 'electricity')
+      .in('geographic_scope', ['egrid_subregion', 'zip_code', 'national_average'])
+      .order('geographic_identifier'),
   ]);
+
+  const grid = gridRows ?? [];
+  const gridSubregions = grid
+    .filter((r) => r.geographic_scope === 'egrid_subregion')
+    .map((r) => ({ code: r.geographic_identifier, factor: Number(r.co2e_factor) }));
+  const coveredZips = grid.filter((r) => r.geographic_scope === 'zip_code').map((r) => r.geographic_identifier);
+  const national = grid.find((r) => r.geographic_scope === 'national_average' && r.geographic_identifier === 'US');
 
   const sandbox = await getSandboxStatus();
   const siteEvidenceCounts = await loadEvidenceCounts('site', (sites ?? []).map((s) => s.id));
@@ -73,6 +89,9 @@ export default async function SettingsPage() {
       groupMembers={groupMembers ?? []}
       refrigerants={refrigerants ?? []}
       denominators={(denominators ?? []) as never}
+      gridSubregions={gridSubregions}
+      coveredZips={coveredZips}
+      nationalGridFactor={national ? Number(national.co2e_factor) : null}
       evidenceOrganizationId={evidenceOrganizationId(userProfile)}
       siteEvidenceCounts={siteEvidenceCounts}
     />

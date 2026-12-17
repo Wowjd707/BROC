@@ -108,8 +108,8 @@ describe('toMMBtu', () => {
 describe('wasteToKg', () => {
   it('converts common mass units', () => {
     expect(wasteToKg(10, 'kg')).toBe(10);
-    expect(wasteToKg(1, 'lbs')).toBeCloseTo(0.45359, 6);
-    expect(wasteToKg(1, 'short_tons')).toBeCloseTo(907.185, 3);
+    expect(wasteToKg(1, 'lbs')).toBe(0.45359237); // exact by definition
+    expect(wasteToKg(1, 'short_tons')).toBeCloseTo(907.18474, 8);
     expect(wasteToKg(1, 'metric_tons')).toBe(1_000);
   });
   it('throws on unsupported units', () => {
@@ -120,9 +120,9 @@ describe('wasteToKg', () => {
 describe('waterToGallons', () => {
   it('converts common volume units', () => {
     expect(waterToGallons(10, 'gallons')).toBe(10);
-    expect(waterToGallons(1, 'liters')).toBeCloseTo(0.26417, 6);
-    expect(waterToGallons(1, 'cubic_meters')).toBeCloseTo(264.172, 3);
-    expect(waterToGallons(1, 'CCF')).toBeCloseTo(748.052, 3);
+    expect(waterToGallons(1, 'liters')).toBeCloseTo(0.264172052, 9);
+    expect(waterToGallons(1, 'cubic_meters')).toBeCloseTo(264.172052, 6);
+    expect(waterToGallons(1, 'CCF')).toBeCloseTo(748.051948, 6);
   });
   it('throws on unsupported units', () => {
     expect(() => waterToGallons(1, 'therms')).toThrow(/Unsupported water unit/);
@@ -132,7 +132,7 @@ describe('waterToGallons', () => {
 describe('refrigerantToKg', () => {
   it('converts kg and lbs', () => {
     expect(refrigerantToKg(3, 'kg')).toBe(3);
-    expect(refrigerantToKg(1, 'lbs')).toBeCloseTo(0.45359, 6);
+    expect(refrigerantToKg(1, 'lbs')).toBe(0.45359237);
   });
   it('throws on unsupported units', () => {
     expect(() => refrigerantToKg(1, 'tonnes')).toThrow(/Unsupported refrigerant unit/);
@@ -161,10 +161,9 @@ describe('normalizeEmissionInput', () => {
 
 describe('normalizeEhsInput', () => {
   it('normalizes water to gallons and waste to kg', () => {
-    expect(normalizeEhsInput(1, 'cubic_meters', 'water')).toEqual({
-      quantityNormalized: 264.172,
-      unitNormalized: 'gallons',
-    });
+    const water = normalizeEhsInput(1, 'cubic_meters', 'water');
+    expect(water.unitNormalized).toBe('gallons');
+    expect(water.quantityNormalized).toBeCloseTo(264.172052, 6);
     expect(normalizeEhsInput(1, 'metric_tons', 'waste')).toEqual({
       quantityNormalized: 1_000,
       unitNormalized: 'kg',

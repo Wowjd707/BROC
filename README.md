@@ -194,7 +194,10 @@ see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 - **Emission factors** — cited global reference tables (EPA Hub 2024, eGRID2023,
   AIB 2023 residual mixes, IPCC AR6), checked against their publications, plus
   org-scoped, effective-dated custom overrides, entered singly or bulk-loaded
-  from CSV.
+  from CSV. Each US site names its eGRID subregion, and data review flags any
+  site still priced at the national average. When a factor or a site's grid
+  changes, recalculate stored entries at current factors: preview what moves,
+  then apply it as corrections with a reason.
 - **Bringing your history in** — bulk import from BROC's template, or from
   another tool's export as it is: match its columns to BROC's fields (by name,
   or with an AI suggestion if the AI layer is on), with dates, number formats
@@ -462,7 +465,7 @@ the aliases, and refuses to write if the output looks truncated.
 
 Pure business logic in `lib/` (unit conversions, the CO₂e calculation engine,
 CBAM math, anomaly detection, goal progress, import validation, reporting-year
-helpers) is covered by Vitest — **more than 1,600 tests**, including database tests that
+helpers) is covered by Vitest — **more than 1,700 tests**, including database tests that
 apply every migration to an in-process Postgres with row-level security
 enforced, re-apply them, and run `verify_install.sql`. Tests live next to the
 code as `*.test.ts`, database tests in `tests/`. Run them with `npm test`; every

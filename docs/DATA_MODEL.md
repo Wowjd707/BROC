@@ -85,9 +85,12 @@ App profile linked 1:1 to a Supabase auth user by `id`. Carries
 `organization_id` and `role`.
 
 ### `sites`
-Physical locations (office, manufacturing, warehouse, data center). `zip_code`
-drives Scope 2 electricity factor selection; `floor_area_sqft` drives intensity
-KPIs.
+Physical locations (office, manufacturing, warehouse, data center).
+`egrid_subregion` (migration 063) and then `zip_code` drive Scope 2
+electricity factor selection for a US site, falling back to the US national
+average (see `docs/FACTORS.md`, *Which grid a US site is priced on*); a
+trigger refuses a subregion the factor table does not hold. `floor_area_sqft`
+drives intensity KPIs.
 
 Migration 020 added a **sustainability profile**: `water_source` and
 `wastewater_discharge` (withdrawal-by-source is required by CDP Water, ESRS E3
@@ -242,7 +245,7 @@ against each other by a test):
 | `custom_emission_factor` | `custom_emission_factors` | Emission Factors |
 | `disclosure_response` | `disclosure_responses` | Disclosures |
 | `supplier` | `suppliers` | Suppliers |
-| `site` | `sites` | Settings → Sites (ownership, floor area and ZIP change reported figures) |
+| `site` | `sites` | Settings → Sites (ownership, floor area, eGRID subregion and ZIP change reported figures) |
 | `goal` | `goals` | Goal detail page (count shown on the Goals list) |
 | `project` | `projects` | Projects, board and list views |
 | `business_metric_value` | `business_metric_values` | Business Metrics |
@@ -957,6 +960,7 @@ date it was last verified.
 | 053 | Fixes from the December review: `cbam_supplier_factors` UPDATE gets a `WITH CHECK` and may not name another organization's supplier; `delete_business_metric_value()` (a business metric figure could not be deleted before); `import_batches.commit_started_at`, so a batch is committed once |
 | 054 | CBAM certificates: `cbam_certificate_transactions` (bought, surrendered, repurchased, cancelled, per emissions year) and `cbam_holding_checks` (the registry's quarter-end figure); capability map description |
 | 055 | EUDR tracker entry rewritten from the texts as of 8 December 2026 (Delegated Regulation (EU) 2026/2102 in force), only where it still holds the 024 seed wording; feed entry for the amendment |
+| 063 | `sites.egrid_subregion` (checked against the factor table by trigger; takes precedence over the ZIP lookup); `refrigerant_factors.gwp_100_year` to four decimals, with blends recomputed from their components unrounded (R-410A 2255.5, HFO-1234yf 0.501) |
 | 062 | `ai_usage` and `claim_ai_call()`: AI requests per organization per UTC day, checked against `AI_DAILY_LIMIT` before each provider call |
 | 061 | Restrictive policies so 18 references on older tables (projects, products, sites, survey invitations, EUDR, imports …) can only point at the organization's own rows |
 | 060 | `site_data_requests.reminder_interval_days/reminder_max`: automatic reminders for site requests, sent by the daily reminder job |

@@ -31,6 +31,8 @@ export interface BulkImportSummaryShape {
   warnings?: { line: number; message: string }[];
   /** Existing records the file updated in place (site data contacts). Omitted where none can arise. */
   contactsUpdated?: number;
+  /** Site import: existing sites whose eGRID subregion the file set. */
+  subregionsUpdated?: number;
 }
 
 interface Props {
@@ -115,7 +117,7 @@ export function BulkImportDialog({
 
     const result: BulkImportSummaryShape = await res.json();
     setSummary(result);
-    if (result.imported > 0 || (result.contactsUpdated ?? 0) > 0) router.refresh();
+    if (result.imported > 0 || (result.contactsUpdated ?? 0) > 0 || (result.subregionsUpdated ?? 0) > 0) router.refresh();
   }
 
   const inputId = `bulk-import-${importHref.replace(/\W+/g, '-')}`;
@@ -163,6 +165,9 @@ export function BulkImportDialog({
                 <Stat label="Added" value={summary.imported} tone="emerald" />
                 {(summary.contactsUpdated ?? 0) > 0 && (
                   <Stat label="Contacts set" value={summary.contactsUpdated!} tone="emerald" />
+                )}
+                {(summary.subregionsUpdated ?? 0) > 0 && (
+                  <Stat label="Grids set" value={summary.subregionsUpdated!} tone="emerald" />
                 )}
                 <Stat label={skippedLabel} value={summary.skipped} tone="gray" />
                 <Stat label="Could not read" value={summary.failed} tone="red" />

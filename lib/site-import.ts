@@ -4,7 +4,7 @@ import { parseCsvToObjects } from './csv';
 import { parseWorkbook } from './workbook-parse';
 import { resolveOrgContext } from './org-context';
 import {
-  mapSiteRow, canonicalizeSiteRow, SITE_EXAMPLE_ROW_NOTE,
+  mapSiteRow, canonicalizeSiteRow, SITE_EXAMPLE_ROW_NOTE, type GridReference,
   type SiteImportSummary,
 } from './site-import-core';
 
@@ -50,10 +50,19 @@ export async function importSiteFile(
   const supabase = await createServerClient();
 
   // Both reads are RLS-scoped, so this is the caller's own organization.
-  const [{ data: existing }, { data: units }] = await Promise.all([
+  const [{ data: existing }, { data: units }, { data: gridRows }] = await Promise.all([
     supabase.from('sites').select('id, name'),
     supabase.from('business_units').select('id, name'),
+    supabase
+      .from('scope2_emission_factors')
+      .select('geographic_scope, geographic_identifier')
+      .eq('factor_type', 'electricity')
+      .in('geographic_scope', ['egrid_subregion', 'zip_code']),
   ]);
+  const grid: GridReference = {
+    subregions: new Set((gridRows ?? []).filter((r) => r.geographic_scope === 'egrid_subregion').map((r) => r.geographic_identifier)),
+    coveredZips: new Set((gridRows ?? []).filter((r) => r.geographic_scope === 'zip_code').map((r) => r.geographic_identifier)),
+  };
 
   // Every site, not only the active ones: a soft-deleted site still holds the
   // name, and re-adding it would produce two records for one place.
@@ -64,7 +73,7 @@ export async function importSiteFile(
   );
 
   const summary: SiteImportSummary = {
-    imported: 0, skipped: 0, contactsUpdated: 0, failed: 0, errors: [], warnings: [],
+    imported: 0, skipped: 0, contactsUpdated: 0, subregionsUpdated: 0, failed: 0, errors: [], warnings: [],
   };
 
   for (let i = 0; i < rows.length; i++) {
@@ -79,23 +88,29 @@ export async function importSiteFile(
       continue;
     }
 
-    const mapped = mapSiteRow(row, names);
+    const mapped = mapSiteRow(row, names, grid);
 
     if (!mapped.ok) {
       if ('duplicate' in mapped && mapped.duplicate) {
         // An existing site: not added again. If the row names a data contact,
         // filling in contacts is what the file is for, so set it.
+        // Likewise a subregion: setting each site's grid is a reason to
+        // re-upload the site list.
         const siteId = siteIdByName.get((row.name ?? '').trim().toLowerCase());
-        if (mapped.contact && siteId) {
-          const { error } = await supabase
-            .from('sites')
-            .update({ data_contact_name: mapped.contact.name, data_contact_email: mapped.contact.email })
-            .eq('id', siteId);
+        if ((mapped.contact || mapped.subregion) && siteId) {
+          const update: { data_contact_name?: string | null; data_contact_email?: string; egrid_subregion?: string } = {};
+          if (mapped.contact) {
+            update.data_contact_name = mapped.contact.name;
+            update.data_contact_email = mapped.contact.email;
+          }
+          if (mapped.subregion) update.egrid_subregion = mapped.subregion;
+          const { error } = await supabase.from('sites').update(update).eq('id', siteId);
           if (error) {
             summary.failed++;
-            summary.errors.push({ line, message: `${row.name}: the data contact could not be set: ${error.message}` });
+            summary.errors.push({ line, message: `${row.name}: could not be updated: ${error.message}` });
           } else {
-            summary.contactsUpdated++;
+            if (mapped.contact) summary.contactsUpdated++;
+            if (mapped.subregion) summary.subregionsUpdated++;
           }
           continue;
         }
@@ -142,6 +157,7 @@ export async function importSiteFile(
       is_controlled: site.isControlled,
       data_contact_name: site.dataContactName,
       data_contact_email: site.dataContactEmail,
+      egrid_subregion: site.egridSubregion,
     });
 
     if (error) {

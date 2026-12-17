@@ -133,7 +133,7 @@ export function toMMBtu(quantity: number, unit: string, fuelType: string): numbe
 
     // Liquid fuels — litres (convert to US gallons first)
     case 'liters': case 'l': case 'litres':
-      return toMMBtu(quantity / 3.785411784, 'gallons', fuelType);
+      return toMMBtu(quantity / LITRES_PER_GALLON, 'gallons', fuelType);
 
     // Barrels
     case 'barrels': case 'bbl':
@@ -154,14 +154,26 @@ export function toMMBtu(quantity: number, unit: string, fuelType: string): numbe
   }
 }
 
+// ─── Exact unit definitions ─────────────────────────────────────────────────
+// These are definitions, not measurements, so they are exact. Earlier values
+// were rounded (a pound as 0.45359 kg), which put every converted quantity a
+// few parts per million off what a reviewer gets from the definition.
+
+/** International avoirdupois pound (1959): exactly 0.45359237 kg. */
+export const KG_PER_LB = 0.45359237;
+/** US liquid gallon: exactly 231 cubic inches = 3.785411784 litres. */
+const LITRES_PER_GALLON = 3.785411784;
+/** A cubic foot is 1,728 cubic inches; a gallon is 231. */
+const GALLONS_PER_CUBIC_FOOT = 1_728 / 231;
+
 // ─── Waste ───────────────────────────────────────────────────────────────────
 
 /** Convert any waste quantity to kg */
 export function wasteToKg(quantity: number, unit: string): number {
   switch (unit.toLowerCase().replace(/\s/g, '')) {
     case 'kg': case 'kilograms':  return quantity;
-    case 'lbs': case 'lb': case 'pounds': return quantity * 0.45359;
-    case 'short_tons': case 'shorttons': case 'us_tons': return quantity * 907.185;
+    case 'lbs': case 'lb': case 'pounds': return quantity * KG_PER_LB;
+    case 'short_tons': case 'shorttons': case 'us_tons': return quantity * KG_PER_SHORT_TON;
     case 'metric_tons': case 'metrictons': case 'mt': case 'tonnes': return quantity * 1_000;
     default:
       throw new Error(`Unsupported waste unit: ${unit}`);
@@ -174,10 +186,10 @@ export function wasteToKg(quantity: number, unit: string): number {
 export function waterToGallons(quantity: number, unit: string): number {
   switch (unit.toLowerCase().replace(/\s/g, '')) {
     case 'gallons': case 'gal': case 'usgal': return quantity;
-    case 'liters': case 'l': case 'litres':  return quantity * 0.26417;
-    case 'cubic_meters': case 'm3':          return quantity * 264.172;
-    case 'ccf': case 'hundred_cubic_feet':   return quantity * 748.052;
-    case 'cubic_feet': case 'cf':            return quantity * 7.48052;
+    case 'liters': case 'l': case 'litres':  return quantity / LITRES_PER_GALLON;
+    case 'cubic_meters': case 'm3':          return (quantity * 1_000) / LITRES_PER_GALLON;
+    case 'ccf': case 'hundred_cubic_feet':   return quantity * 100 * GALLONS_PER_CUBIC_FOOT;
+    case 'cubic_feet': case 'cf':            return quantity * GALLONS_PER_CUBIC_FOOT;
     default:
       throw new Error(`Unsupported water unit: ${unit}`);
   }
@@ -189,7 +201,7 @@ export function waterToGallons(quantity: number, unit: string): number {
 export function refrigerantToKg(quantity: number, unit: string): number {
   switch (unit.toLowerCase().replace(/\s/g, '')) {
     case 'kg': case 'kilograms': return quantity;
-    case 'lbs': case 'lb': case 'pounds': return quantity * 0.45359;
+    case 'lbs': case 'lb': case 'pounds': return quantity * KG_PER_LB;
     default:
       throw new Error(`Unsupported refrigerant unit: ${unit}`);
   }

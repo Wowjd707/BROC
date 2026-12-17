@@ -20,7 +20,7 @@ import { Info } from 'lucide-react';
 import { isUsSite } from '@/lib/country-core';
 import type { EntryPrefill } from '@/lib/review-decisions-core';
 
-interface Site { id: string; name: string; zip_code: string | null; country?: string | null; }
+interface Site { id: string; name: string; zip_code: string | null; country?: string | null; egrid_subregion?: string | null; }
 interface RefrigerantFactor { refrigerant_code: string; refrigerant_name: string; gwp_100_year: number; is_montreal_protocol?: boolean; }
 
 interface Props {
@@ -89,8 +89,9 @@ export function EmissionDrawer({ open, onClose, sites, refrigerantFactors, onSav
   const isPurchasedRenewable = scope === 'scope2' && sourceType === 'renewable_purchased';
   const effectiveMethod: 'location_based' | 'market_based' = isPurchasedRenewable ? 'market_based' : accountingMethod;
 
-  // Preview the location-based factor for a US site from the reference table:
-  // its ZIP, else the US national average. A site outside the US, or with an
+  // Preview the location-based factor for a US site from the reference table,
+  // in the order the server prices by: the site's eGRID subregion, its ZIP,
+  // else the US national average. A site outside the US, or with an
   // organization grid factor, is priced on save (the server applies custom
   // factors first). There is deliberately no built-in number here: a
   // hard-coded fallback drifts from the table it claims to mirror.
@@ -106,6 +107,21 @@ export function EmissionDrawer({ open, onClose, sites, refrigerantFactors, onSav
     let cancelled = false;
     async function fetchFactor() {
       const supabase = createClient();
+      const subregion = site!.egrid_subregion;
+      if (subregion) {
+        const { data } = await supabase
+          .from('scope2_emission_factors')
+          .select('co2e_factor, factor_source')
+          .eq('factor_type', 'electricity')
+          .eq('geographic_scope', 'egrid_subregion')
+          .eq('geographic_identifier', subregion)
+          .limit(1)
+          .maybeSingle();
+        if (cancelled) return;
+        if (data) { setLocationFactor(Number(data.co2e_factor)); setFactorSource(`${data.factor_source} (eGRID subregion ${subregion})`); }
+        else { setLocationFactor(null); setFactorSource(''); }
+        return;
+      }
       const zip = site!.zip_code;
       if (zip) {
         const { data } = await supabase

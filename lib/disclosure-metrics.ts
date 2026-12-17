@@ -12,12 +12,12 @@ import {
   inputsFromAggregates,
 } from './social-metrics-core';
 import {
-  boundaryMap, shareForEntry, describeBoundaryEffect, summariseDataQuality,
+  boundaryMap, shareForEntry, describeBoundaryEffect,
   type ConsolidationApproach,
 } from './consolidation-core';
 import { resolveDenominator } from './business-metrics-core';
 import { waterBalance, waterClassOf } from './water-core';
-import { KWH_PER_MMBTU } from './conversions';
+import { aggregateEmissions, type EmissionRow } from './inventory-core';
 
 export * from './disclosure-metrics-core';
 
@@ -158,25 +158,11 @@ export async function getInventoryForYear(
   const boundaries = boundaryMap(boundarySites);
   const share = (siteId: string | null) => shareForEntry(siteId, boundaries, approach);
 
-  const scope1Kg = rows
-    .filter((e) => e.scope === 'scope1')
-    .reduce((s, e) => s + e.co2e_kg * share(e.site_id), 0);
-  const scope2LocationKg = rows
-    .filter((e) => e.scope === 'scope2')
-    .reduce((s, e) => s + (e.co2e_kg_location_based ?? e.co2e_kg) * share(e.site_id), 0);
-  const scope2MarketKg = rows
-    .filter((e) => e.scope === 'scope2')
-    .reduce((s, e) => s + e.co2e_kg * share(e.site_id), 0);
-
-  // Electricity and other purchased energy are stored in kWh; fuel combusted on
-  // site in MMBtu. Both count toward total energy consumption (ESRS E1-5,
-  // GRI 302-1). Summing only the kWh rows reported electricity as if it were
-  // the whole of the organization's energy use.
-  const energyKwh = rows.reduce((s, e) => {
-    if (e.unit_normalized === 'kWh') return s + e.quantity_normalized * share(e.site_id);
-    if (e.unit_normalized === 'MMBtu') return s + e.quantity_normalized * KWH_PER_MMBTU * share(e.site_id);
-    return s;
-  }, 0);
+  // The Scope 1 and 2 arithmetic, energy and the outside-the-scopes figures:
+  // a pure function, so the worked example can check it against hand
+  // calculations (tests/worked-example.test.ts).
+  const totals = aggregateEmissions(rows as EmissionRow[], boundarySites, approach);
+  const { scope1Kg, scope2LocationKg, scope2MarketKg, energyKwh } = totals;
 
   const scope3Rows = (scope3 ?? []).map((r) => ({
     category_number: r.category_number,
@@ -197,25 +183,7 @@ export async function getInventoryForYear(
   const wasteRows = (ehs ?? []).filter((e) => e.metric_type === 'waste');
   const wasteKg = wasteRows.reduce((s, e) => s + e.quantity_normalized, 0);
 
-  // Reported separately from the scopes; share-adjusted like the scopes are.
-  const outsideScopes = rows.reduce(
-    (acc, e) => {
-      const kg = Number(e.co2e_kg_outside_scopes ?? 0) * share(e.site_id);
-      if (e.outside_scopes_basis === 'biogenic_co2') acc.biogenicCo2Kg += kg;
-      else if (e.outside_scopes_basis === 'montreal_protocol_gas') acc.montrealGasesKg += kg;
-      return acc;
-    },
-    { biogenicCo2Kg: 0, montrealGasesKg: 0 },
-  );
-
-  // Which rung of the Scope 2 market-based hierarchy produced each figure, by
-  // kWh — the report discloses how much rests on grid average.
-  const scope2MarketBasisKwh: Record<string, number> = {};
-  for (const e of rows) {
-    if (e.scope !== 'scope2') continue;
-    const k = e.scope2_market_basis ?? 'legacy';
-    scope2MarketBasisKwh[k] = (scope2MarketBasisKwh[k] ?? 0) + e.quantity_normalized * share(e.site_id);
-  }
+  const { outsideScopes, scope2MarketBasisKwh } = totals;
 
   // Social and governance: aggregated per metric under each metric's own rule,
   // never summed across a whole family. Water and waste keep their simple
@@ -257,9 +225,7 @@ export async function getInventoryForYear(
   // no square footage recorded.
   const denominatorMissingSites = denominator.isFallback ? missingFloorArea : 0;
 
-  const dataQuality = summariseDataQuality(
-    rows.map((e) => ({ data_quality: e.data_quality, co2e_kg: e.co2e_kg * share(e.site_id) })),
-  );
+  const dataQuality = totals.dataQuality;
   const boundaryEffect = describeBoundaryEffect(boundarySites, approach);
 
   return {
@@ -274,10 +240,10 @@ export async function getInventoryForYear(
     waterConsumptionGallons: water.consumption,
     wasteKg,
     presence: {
-      scope1: rows.some((e) => e.scope === 'scope1'),
-      scope2: rows.some((e) => e.scope === 'scope2'),
+      scope1: totals.presence.scope1,
+      scope2: totals.presence.scope2,
       scope3: scope3Rows.length > 0,
-      energy: rows.some((e) => e.unit_normalized === 'kWh' || e.unit_normalized === 'MMBtu'),
+      energy: totals.presence.energy,
       waterWithdrawal: waterRows.some((e) => waterClassOf(e.source_type) === 'withdrawal'),
       waterDischarge: waterRows.some((e) => waterClassOf(e.source_type) === 'discharge'),
       waste: wasteRows.length > 0,

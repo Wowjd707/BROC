@@ -18,6 +18,8 @@ import { buildUnitTree, flattenUnitTree } from '@/lib/scope-filter-core';
 import { WATER_SOURCES, WASTEWATER_DISCHARGES, GENERATOR_FUELS } from '@/lib/site-equipment';
 import { Plus, Edit2, Archive, Building2, Users, Info, Layers, Boxes, Cpu, MapPin, Scale, Upload } from 'lucide-react';
 import { SiteImportDialog } from './SiteImportDialog';
+import { GridSubregionField, type GridSubregion } from './GridSubregionField';
+import { isUsSite } from '@/lib/country-core';
 import { EvidenceCell } from '@/components/evidence/EvidencePanel';
 import { evidenceCountKey } from '@/lib/evidence-core';
 import { BusinessUnitsPanel, SiteGroupsPanel } from './StructurePanels';
@@ -58,6 +60,9 @@ interface Props {
   siteGroups: SiteGroup[];
   groupMembers: { group_id: string; site_id: string }[];
   refrigerants: { refrigerant_code: string; refrigerant_name: string }[];
+  gridSubregions: GridSubregion[];
+  coveredZips: string[];
+  nationalGridFactor: number | null;
   denominators: BusinessMetricDefinition[];
   /** Active organization, for evidence uploads; null if the profile lookup failed. */
   evidenceOrganizationId: string | null;
@@ -69,6 +74,7 @@ type MemberRole = 'admin' | 'editor' | 'viewer' | 'auditor';
 export function SettingsClient({
   userProfile, organization, sites: initialSites, teamMembers: initialTeam, currentUserId,
   businessUnits, siteGroups, groupMembers, refrigerants, denominators,
+  gridSubregions, coveredZips, nationalGridFactor,
   evidenceOrganizationId, siteEvidenceCounts,
 }: Props) {
   const supabase = createClient();
@@ -121,6 +127,7 @@ export function SettingsClient({
   const [siteState, setSiteState]     = useState('');
   const [siteZip, setSiteZip]         = useState('');
   const [siteCountry, setSiteCountry] = useState('USA');
+  const [siteSubregion, setSiteSubregion] = useState('');
   const [siteArea, setSiteArea]       = useState('');
   const [siteUnit, setSiteUnit]       = useState('');
   const [siteErrors, setSiteErrors]   = useState<Record<string, string>>({});
@@ -194,7 +201,7 @@ export function SettingsClient({
     setEditingSite(null);
     setSiteName(''); setSiteType('office'); setSiteAddress('');
     setSiteCity(''); setSiteState(''); setSiteZip('');
-    setSiteCountry('USA'); setSiteArea(''); setSiteUnit('');
+    setSiteCountry('USA'); setSiteSubregion(''); setSiteArea(''); setSiteUnit('');
     setSiteWaterSource(''); setSiteWaterNotes(''); setSiteWastewater('');
     setSiteUsesGas(''); setSiteGasUtility(''); setSiteElecUtility('');
     setSiteEmployees(''); setSiteHours('');
@@ -210,7 +217,8 @@ export function SettingsClient({
     setSiteName(site.name); setSiteType(site.site_type);
     setSiteAddress(site.address ?? ''); setSiteCity(site.city ?? '');
     setSiteState(site.state ?? ''); setSiteZip(site.zip_code ?? '');
-    setSiteCountry(site.country); setSiteArea(String(site.floor_area_sqft ?? ''));
+    setSiteCountry(site.country); setSiteSubregion(site.egrid_subregion ?? '');
+    setSiteArea(String(site.floor_area_sqft ?? ''));
     setSiteUnit(site.business_unit_id ?? '');
     setSiteWaterSource(site.water_source ?? '');
     setSiteWaterNotes(site.water_source_notes ?? '');
@@ -262,6 +270,8 @@ export function SettingsClient({
       state: siteState || null,
       zip_code: siteZip || null,
       country: siteCountry,
+      // A subregion means nothing outside the US grid; never stored there.
+      egrid_subregion: isUsSite(siteCountry) && siteSubregion ? siteSubregion : null,
       floor_area_sqft: siteArea ? Number(siteArea) : null,
       business_unit_id: siteUnit || null,
       organization_id: organization!.id,
@@ -553,6 +563,7 @@ export function SettingsClient({
                       </div>
                       <p className="text-xs text-gray-400 mt-0.5">
                         {[site.city, site.state, site.zip_code, site.country].filter(Boolean).join(', ')}
+                        {site.egrid_subregion && ` · grid ${site.egrid_subregion}`}
                         {site.floor_area_sqft && ` · ${site.floor_area_sqft.toLocaleString()} sqft`}
                         {site.employee_count != null && ` · ${site.employee_count.toLocaleString()} employees`}
                       </p>
@@ -670,13 +681,22 @@ export function SettingsClient({
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <Label>ZIP / Postal code</Label>
-                    <Input value={siteZip} onChange={(e) => setSiteZip(e.target.value)} placeholder="Used for eGRID lookup" />
+                    <Input value={siteZip} onChange={(e) => setSiteZip(e.target.value)} placeholder="e.g. 28202" />
                   </div>
                   <div>
                     <Label>Country</Label>
                     <Input value={siteCountry} onChange={(e) => setSiteCountry(e.target.value)} />
                   </div>
                 </div>
+                <GridSubregionField
+                  value={siteSubregion}
+                  onChange={setSiteSubregion}
+                  country={siteCountry}
+                  zip={siteZip}
+                  subregions={gridSubregions}
+                  coveredZips={coveredZips}
+                  nationalFactor={nationalGridFactor}
+                />
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <Label>Floor area (sqft)</Label>

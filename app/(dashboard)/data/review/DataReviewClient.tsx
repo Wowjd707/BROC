@@ -17,12 +17,12 @@ import {
   type AnomalyReport, type Finding, type Severity, type AnomalyKind, type EntryDetail,
 } from '@/lib/anomaly-core';
 import {
-  latestDecisions, splitFindings, countBySeverity, entriesHref, addMissingHref,
+  latestDecisions, splitFindings, countBySeverity, entriesHref, addMissingHref, recalcHref, siteSettingsHref,
   MIN_REASON_LENGTH, type DecisionEvent, type DecisionAction,
 } from '@/lib/review-decisions-core';
 import {
   AlertTriangle, AlertCircle, Info, CheckCircle2, ChevronDown, ChevronRight,
-  ArrowLeft, Download, ExternalLink, Plus, EyeOff, RotateCcw,
+  ArrowLeft, Download, ExternalLink, Plus, EyeOff, RotateCcw, RefreshCw,
 } from 'lucide-react';
 
 interface Props {
@@ -588,6 +588,8 @@ function FindingActions({
   const open = entriesHref(finding);
   const add = canEdit ? addMissingHref(finding, today) : null;
   const addMonth = add ? new URL(add, 'http://x').searchParams.get('date')!.slice(0, 7) : null;
+  const settings = canEdit ? siteSettingsHref(finding) : null;
+  const recalc = canEdit ? recalcHref(finding) : null;
   const reasonOk = reason.trim().length >= MIN_REASON_LENGTH;
 
   return (
@@ -608,6 +610,22 @@ function FindingActions({
             className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs text-emerald-800 hover:bg-emerald-100"
           >
             <Plus size={12} />Add {addMonth}
+          </Link>
+        )}
+        {settings && (
+          <Link
+            href={settings}
+            className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2.5 py-1 text-xs text-gray-700 hover:bg-gray-50"
+          >
+            <ExternalLink size={12} />Set the site&apos;s grid
+          </Link>
+        )}
+        {recalc && (
+          <Link
+            href={recalc}
+            className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs text-emerald-800 hover:bg-emerald-100"
+          >
+            <RefreshCw size={12} />Recalculate these entries
           </Link>
         )}
         {canEdit && !dismissing && (

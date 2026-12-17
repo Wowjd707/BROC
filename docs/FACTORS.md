@@ -104,12 +104,28 @@ recorded in the table at the top of this document. Confirm them, or delete the
 `residual_mix` rows and load them per site as custom factors, before
 distributing a build commercially.
 
-### Existing entries are not recalculated
+### Existing entries are not recalculated on their own
 
-Every entry stores the factor it was calculated with, and 038 does not rewrite
-them: silently changing last year's numbers breaks the audit trail. To apply a
-corrected factor, re-save the entry, or delete and re-import the period. The
-rows still carrying a pre-038 factor:
+Every entry stores the factor it was calculated with, and no migration
+rewrites them: silently changing last year's numbers breaks the audit trail.
+To apply a corrected factor, a site's newly set grid, or a new custom factor,
+use **Data → Emission factors → Recalculate entries at current factors**
+(`POST /api/entries/emission/recalculate`, `lib/recalc-core.ts`):
+
+- **Preview** prices every Scope 1 and 2 entry in the range again, through
+  the same path that created it, and shows what would move: per scope,
+  before and after, and entry by entry. It writes nothing.
+- **Apply** writes each moved entry as a correction carrying the reason you
+  give. The entry keeps its id and evidence, `corrected_at`, `corrected_by`
+  and `correction_reason` are set, and the audit log holds the row before and
+  after. A closed reporting year refuses the change in the database, as it
+  refuses any edit, and the preview lists those entries as not written.
+
+One run covers up to three years and 1,000 entries. (Before December 2026
+the advice here was "re-save the entry", which did not work: a correction
+that changes no input is refused as changing nothing.)
+
+The rows still carrying a pre-038 factor, for reference:
 
 ```sql
 SELECT id, entry_date, source_type, emission_factor_used, emission_factor_source
@@ -119,10 +135,30 @@ WHERE deleted_at IS NULL AND created_at < (
 );
 ```
 
+### Which grid a US site is priced on
+
+Location-based Scope 2 for a US site uses, in order:
+
+1. **The eGRID subregion the site names** (Settings → Sites, or the
+   *eGRID Subregion* column of the site import). The database accepts only a
+   subregion the factor table holds (migration 063).
+2. **Its ZIP code in the factor table.** The table holds only the 14 ZIPs 003
+   seeded, so this rarely matches.
+3. **The US national average**, recorded on the entry as
+   `(US national average)`.
+
+Subregion rates run from about half the national average (CAMX, NYUP) to
+about double (HIOA, PRMS), so a site on the national average can be wrong by
+20% or more. Data review raises *Priced at the US average grid* for every
+site with such entries in the year under review, with links to set the grid
+and to recalculate. EPA's [Power Profiler](https://www.epa.gov/egrid/power-profiler)
+finds the subregion for a ZIP; where a ZIP spans two subregions, it asks for
+the utility.
+
 Rows saved before 039 have `scope2_market_basis = 'legacy'`. A legacy
 market-based row without a supplier factor used a hard-coded 0.455 kg/kWh "US
 residual mix" that has no source (`emission_factor_source =
-'M-RETS_Greene_2023'`); re-save those first. Reports state the legacy share in
+'M-RETS_Greene_2023'`); recalculate those first. Reports state the legacy share in
 the basis of preparation.
 
 ### Biomass and custom factors

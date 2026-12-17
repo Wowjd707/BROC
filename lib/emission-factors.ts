@@ -7,6 +7,7 @@
 
 import { createServerClient } from './supabase/server';
 import { isUsSite, toIso2 } from './country-core';
+import { US_NATIONAL_AVERAGE_BASIS } from './grid-core';
 
 /**
  * Look up a Scope 1 factor by fuel type. `biogenicCo2Factor` is set for
@@ -53,12 +54,17 @@ async function scope2Row(
 /**
  * Look up the location-based (grid-average) electricity factor for a site.
  *
- * US sites: ZIP → eGRID subregion → the US national average, all read from
- * the reference table. A site outside the US needs a country-level factor in
- * the table; there is none by default, so it returns null and the entry is
- * refused until the organization adds one (a "Scope 2 grid (site)" custom
- * factor). It once fell back to a hard-coded US average for every site
- * anywhere, which priced a German plant on the American grid.
+ * US sites, in order: the eGRID subregion the site names (an explicit choice,
+ * so it wins), then its ZIP in the reference table, then the US national
+ * average. The ZIP table is short, so a site that names no subregion usually
+ * lands on the national average, and its entries record that basis so data
+ * review can flag them (migration 063).
+ *
+ * A site outside the US needs a country-level factor in the table; there is
+ * none by default, so it returns null and the entry is refused until the
+ * organization adds one (a "Scope 2 grid (site)" custom factor). It once fell
+ * back to a hard-coded US average for every site anywhere, which priced a
+ * German plant on the American grid.
  */
 export async function getScope2LocationFactor(
   site: { zipCode?: string | null; country?: string | null; egridSubregion?: string | null },
@@ -70,16 +76,19 @@ export async function getScope2LocationFactor(
     return row ? { ...row, basis: `country ${iso}` } : null;
   }
 
+  if (site.egridSubregion) {
+    const row = await scope2Row('electricity', ['egrid_subregion'], site.egridSubregion);
+    // The database refuses a subregion it has no factor for, so a miss here
+    // means the reference row was removed. Refuse rather than fall back to
+    // the average the site was set up to avoid.
+    return row ? { ...row, basis: `eGRID subregion ${site.egridSubregion}` } : null;
+  }
   if (site.zipCode) {
     const row = await scope2Row('electricity', ['zip_code'], site.zipCode);
     if (row) return { ...row, basis: `ZIP ${site.zipCode}` };
   }
-  if (site.egridSubregion) {
-    const row = await scope2Row('electricity', ['egrid_subregion'], site.egridSubregion);
-    if (row) return { ...row, basis: `eGRID subregion ${site.egridSubregion}` };
-  }
   const national = await scope2Row('electricity', ['national_average'], 'US');
-  return national ? { ...national, basis: 'US national average' } : null;
+  return national ? { ...national, basis: US_NATIONAL_AVERAGE_BASIS } : null;
 }
 
 /**
