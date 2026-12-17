@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { claimAiCall } from '@/lib/ai/usage';
+import { createServerClient } from '@/lib/supabase/server';
 import { getAiProvider, AiProviderError } from '@/lib/ai';
 import { buildMatchColumnsPrompt, parseColumnMatches, AI_TASK_MAX_TOKENS } from '@/lib/ai/tasks';
 import { resolveOrgContext } from '@/lib/org-context';
@@ -51,6 +53,11 @@ export async function POST(request: NextRequest) {
     fields: fields.map((f) => ({ key: f, label: fieldLabel(f), description: FIELD_HINTS[f] ?? '' })),
     columns: cols,
   });
+
+  // One request from the organization's daily allowance (migration 062),
+  // taken only once the request is known to be valid.
+  const overLimit = await claimAiCall(await createServerClient());
+  if (overLimit) return NextResponse.json({ error: overLimit }, { status: 429 });
 
   try {
     const result = await provider.complete({

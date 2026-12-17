@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { claimAiCall } from '@/lib/ai/usage';
 import { createServerClient } from '@/lib/supabase/server';
 import { getAiProvider, AiProviderError } from '@/lib/ai';
 import { buildReadDocumentPrompt, parseDocumentReading, AI_TASK_MAX_TOKENS } from '@/lib/ai/tasks';
@@ -46,8 +47,9 @@ export async function POST(request: NextRequest) {
   const supabase = await createServerClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Not authenticated.' }, { status: 401 });
-  const { data: profile } = await supabase.from('users').select('role').eq('id', user.id).single();
-  if (profile?.role !== 'admin' && profile?.role !== 'editor') {
+  const { data: profile } = await supabase.from('users').select('role, is_active').eq('id', user.id).single();
+  // is_active as well as role: a deactivated user can still read their own row.
+  if (!profile?.is_active || (profile.role !== 'admin' && profile.role !== 'editor')) {
     return NextResponse.json({ error: 'Only an admin or editor can check entries against documents.' }, { status: 403 });
   }
 
@@ -94,6 +96,11 @@ export async function POST(request: NextRequest) {
   const kind = readableKind(file.content_type, file.file_name)!;
 
   const prompt = buildReadDocumentPrompt({ commodityLabel: info.label, unitCodes: info.unitCodes, fileName: file.file_name });
+
+  // One request from the organization's daily allowance (migration 062),
+  // taken only once the request is known to be valid.
+  const overLimit = await claimAiCall(supabase);
+  if (overLimit) return NextResponse.json({ error: overLimit }, { status: 429 });
 
   try {
     const result = await provider.complete({

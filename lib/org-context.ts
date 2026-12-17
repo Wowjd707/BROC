@@ -94,11 +94,16 @@ export async function resolveOrgContext(
 
   const { data: profile } = await supabase
     .from('users')
-    .select('organization_id, active_organization_id, role')
+    .select('organization_id, active_organization_id, role, is_active')
     .eq('id', user.id)
     .single();
 
   if (!profile) return { ok: false, status: 403, error: 'No user profile.' };
+  // A deactivated user can still read their own row (users_select_org_or_self,
+  // migration 032), so the role alone would let them through every check made
+  // here. The database refuses them data (migration 037); refuse them here too,
+  // before anything that is not gated by RLS, such as an AI call.
+  if (!profile.is_active) return { ok: false, status: 403, error: 'This account has been deactivated.' };
 
   if (requireRole && !requireRole.includes(profile.role)) {
     return { ok: false, status: 403, error: 'Insufficient role for this action.' };

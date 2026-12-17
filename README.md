@@ -51,9 +51,12 @@ What that means in practice:
   reviewed against the GHG Protocol, ESRS, GRI and SBTi rules. Where a
   methodology choice is still open, it is written down rather than hidden
   ([`docs/DECISIONS.md`](docs/DECISIONS.md), Known limitations).
-- **No figure is invented to fill a gap.** No Scope 3 factor library, CBAM
-  default value or carbon price ships with it; a missing factor stops an entry
-  with a message saying what to add, rather than a plausible guess.
+- **No figure is invented to fill a gap.** No CBAM default value or carbon
+  price ships with it, and no Scope 3 factor is loaded until you load one; a
+  missing factor stops an entry with a message saying what to add, rather than
+  a plausible guess. Two public Scope 3 libraries come ready to load if you
+  want them (the UK government's and the US EPA's, below), each generated from
+  the publisher's own file and checked against it row by row.
 - **Your factor sets, your licences.** You load the factor libraries you are
   licensed to use; [`docs/FACTORS.md`](docs/FACTORS.md) says which public ones
   can be bundled and how.
@@ -183,8 +186,11 @@ see [`CONTRIBUTING.md`](CONTRIBUTING.md).
   (stationary, mobile, process, fugitive), and biogenic CO₂ and HCFCs reported
   outside the scopes.
 - **Scope 3** — all 15 categories, with an org-scoped factor library that
-  **ships empty** (licensed data — you load your own via CSV) and supplier
-  declarations feeding Category 1.
+  **starts empty**: load your own licensed factors via CSV, or either of the two
+  public packs in [`factor-packs/`](factor-packs/) — the UK DESNZ 2026 set for
+  business travel, hotels, commuting, freight and waste (643 factors) and the US
+  EPA Supply Chain factors v1.4 for spend-based purchased and capital goods
+  (1,016 industries). Supplier declarations feed Category 1.
 - **Emission factors** — cited global reference tables (EPA Hub 2024, eGRID2023,
   AIB 2023 residual mixes, IPCC AR6), checked against their publications, plus
   org-scoped, effective-dated custom overrides, entered singly or bulk-loaded
@@ -196,10 +202,16 @@ see [`CONTRIBUTING.md`](CONTRIBUTING.md).
   is written, and every conversion is recorded.
 - **Water & waste (EHS)** — entry, normalization, water withdrawal, discharge
   and consumption, diversion rate, recycling streams.
+- **Social & governance** — safety (hours worked, recordable and lost-time
+  injuries, lost days, near misses), workforce (headcount, hires, separations),
+  training hours, and organization-level governance metrics. Rates such as
+  TRIR and turnover are derived when shown, never stored.
 
 **Program management**
 
-- **Dashboard & KPIs** — emissions totals, intensities, year-over-year change.
+- **Dashboard & KPIs** — emissions totals, intensities, year-over-year change,
+  and a getting-started checklist for a new organization, worked out from what
+  it has actually set up.
 - **Goals** — absolute, intensity, net-zero, and SBTi 1.5 °C pathways (4.2 % of
   base-year emissions a year, linear; GHG only), across GHG, water and waste.
 - **Projects** — reduction initiatives with per-category savings estimators,
@@ -298,8 +310,7 @@ audit trail) and self-contained HTML framework reports.
 
 - **Next.js 16** (App Router) · **React 19** · **TypeScript** (strict)
 - **Tailwind v4** · shadcn-style UI on Radix primitives · `recharts`
-- **Supabase** (Postgres + Auth + Row Level Security + Edge Functions) —
-  self-hostable
+- **Supabase** (Postgres + Auth + Row Level Security + Storage) — self-hostable
 - **Resend** for transactional email
 
 ## Getting started
@@ -310,9 +321,10 @@ real — managed, on one VM, or against a Postgres you already run — see
 
 ### Prerequisites
 
-- Node.js 20+
-- A Supabase project (hosted or self-hosted). The Supabase CLI is used to run
-  migrations and generate types.
+- Node.js 20.9 or newer
+- A Supabase project (hosted or self-hosted). The Supabase CLI is optional: the
+  schema goes in with one paste (step 3), and the CLI is only needed to
+  regenerate types after you change the schema.
 
 ### 1. Install
 
@@ -335,16 +347,18 @@ cp .env.example .env.local
 | `SUPABASE_SERVICE_ROLE_KEY` | Service-role key — **server only**, never exposed to the client |
 | `NEXT_PUBLIC_APP_URL` | Base URL used in invitation links (optional; falls back to the request's own address) |
 | `ALLOW_PUBLIC_SIGNUP` | `false` by default: the first sign-up creates the organization, then `/signup` closes and colleagues join by invitation |
-| `RESEND_API_KEY` | Optional. Sends supplier-survey invitations and reminders through [Resend](https://resend.com). Without it, copy each survey link and send it yourself |
-| `RESEND_FROM_EMAIL` | The address supplier emails come from, on a domain verified in Resend, e.g. `no-reply@yourdomain.com` |
-| `APP_URL` | Optional. The address suppliers open surveys at, if different from `NEXT_PUBLIC_APP_URL` |
-| `CRON_SECRET` | Optional. Turns on automatic survey reminders: the daily job at `/api/cron/survey-reminders` only runs when called with this secret |
+| `RESEND_API_KEY` | Optional. Sends supplier-survey invitations, site data requests and their reminders through [Resend](https://resend.com). Without it, copy each link and send it yourself |
+| `RESEND_FROM_EMAIL` | The address those emails come from, on a domain verified in Resend, e.g. `no-reply@yourdomain.com` |
+| `APP_URL` | Optional. The address suppliers and site contacts open their links at, if different from `NEXT_PUBLIC_APP_URL` |
+| `CRON_SECRET` | Optional. Turns on automatic reminders for supplier surveys and site data requests: the daily job at `/api/cron/survey-reminders` only runs when called with this secret |
+| `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL` | Optional. Turn on the AI assistance (off by default); see `.env.example` |
+| `AI_DAILY_LIMIT` | Optional. Most AI requests one organization may make per day; 500 by default, `0` for no cap |
 
 ### 3. Apply the database schema
 
 On a new, empty Supabase project, the quickest way is one paste: open the SQL
 editor, paste the whole of `supabase/install.sql`, and run it. It holds every
-migration (**001–060**) in order, runs as one transaction, refuses to run on a
+migration (**001–062**) in order, runs as one transaction, refuses to run on a
 database that already has BROC, and records what it applied so later upgrades
 know where you are.
 
@@ -397,10 +411,11 @@ Scope 3 factors are invented and labelled `DEMO DATA — not for reporting` —
 load a licensed library before reporting anything real.
 
 After any schema change, regenerate the TypeScript types so `lib/supabase/types.ts`
-stays in sync:
+stays in sync, with the wrapper rather than the raw CLI (see *Regenerating the
+database types* below):
 
 ```bash
-supabase gen types typescript --linked > lib/supabase/types.ts
+npm run types -- --project-id <your-project-ref>
 ```
 
 ### 4. Run
@@ -447,8 +462,12 @@ the aliases, and refuses to write if the output looks truncated.
 
 Pure business logic in `lib/` (unit conversions, the CO₂e calculation engine,
 CBAM math, anomaly detection, goal progress, import validation, reporting-year
-helpers) is covered by Vitest — **1,143 tests across 62 files**, including RLS tests that apply every migration to an in-process Postgres. Tests live next to
-the code as `*.test.ts`. Run them with `npm test`.
+helpers) is covered by Vitest — **more than 1,600 tests**, including database tests that
+apply every migration to an in-process Postgres with row-level security
+enforced, re-apply them, and run `verify_install.sql`. Tests live next to the
+code as `*.test.ts`, database tests in `tests/`. Run them with `npm test`; every
+push runs them, the type check, the linter and a production build on GitHub
+Actions (`.github/workflows/ci.yml`).
 
 The pattern to follow: logic that needs I/O gets split into a pure `*-core.ts`
 holding the decisions and a thin caller that fetches. The core is what gets
@@ -458,15 +477,18 @@ tested. Keep calculation logic in `lib/`, never in components.
 
 ```
 app/                     Next.js App Router
-  (auth)/                login, signup
-  (dashboard)/           authenticated app — 12 route groups:
-                         dashboard, data (+ data/factors, data/review),
-                         scope3, kpis, goals, projects, suppliers,
-                         materiality, disclosures, reports, settings
-                         (factors/ is a permanent redirect to data/factors)
+  (auth)/                login, signup, password reset, invitations
+  (dashboard)/           the signed-in application:
+                         dashboard, data (+ factors, import, review,
+                         requests), scope3, social, metrics, kpis, goals,
+                         projects, suppliers, products (+ cbam, eudr, ppwr,
+                         pfas), materiality, disclosures, regulations,
+                         reports, settings (factors/ and eudr/ redirect)
   survey/[token]/        public tokenized supplier survey
-  api/                   route handlers: ai, entries, evidence, factors,
-                         frameworks, invite, signup, survey
+  site-request/[token]/  public monthly figures form for a site's contact
+  api/                   route handlers: entries, imports, evidence, factors,
+                         ai, suppliers, survey, site requests, reporting
+                         periods, cron, and the rest
 components/
   ui/                    shadcn-style primitives on Radix
   layout/                sidebar, scope picker
@@ -476,11 +498,13 @@ components/
 .claude/skills/          skills that teach an AI assistant how to change this
                          codebase safely — ships with the repo, yours to edit
 factor-packs/            tooling to build emission factor packs from a
-                         publisher's own file (no factor values committed)
+                         publisher's own file, and two packs built with it
+                         (UK DESNZ 2026, US EPA SEF v1.4), each checked
+                         against its source
 regulatory-packs/        tooling to turn a regulatory tracker export into a
                          loadable migration
 scripts/                 maintenance scripts (safe type regeneration)
-lib/                     business logic + Supabase clients (~53 modules)
+lib/                     business logic + Supabase clients
   calculations.ts        CO₂e engine, project savings, SBTi pathways
   conversions.ts         unit normalization
   emission-factors.ts    factor lookups (server)
@@ -495,7 +519,7 @@ lib/                     business logic + Supabase clients (~53 modules)
   supabase/              client/server/service clients + generated types
   *-core.ts              pure, I/O-free logic with paired *-core.test.ts
 supabase/
-  migrations/            001–060, numbered SQL (source of truth for schema)
+  migrations/            001–062, numbered SQL (source of truth for schema)
   install.sql            all migrations as one file, for an empty database (generated)
   seed.sql               standalone demo org
   seed_demo.sql          demo data for your existing org (recommended)

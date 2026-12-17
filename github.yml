@@ -1,0 +1,50 @@
+# Every push and pull request: the checks a contributor runs locally, on a
+# clean machine. A green tick here means a fresh clone builds and passes,
+# which is the first thing anyone deploying BROC depends on.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Lint
+        run: npm run lint
+
+      # Includes the database tests: every migration applied to an in-process
+      # PostgreSQL with RLS enforced, re-applied, and checked with
+      # supabase/verify_install.sql.
+      - name: Tests
+        run: npm test
+
+      - name: Factor pack scripts
+        run: |
+          python3 -m pip install --quiet openpyxl
+          python3 factor-packs/test_build.py
+
+      # The two NEXT_PUBLIC_ values are built into the browser bundle, so a
+      # build needs something there. Placeholders: nothing is contacted.
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://localhost:54321
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder

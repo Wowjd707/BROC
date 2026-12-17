@@ -4,6 +4,9 @@
   "description": "Self-hostable ESG and sustainability platform: carbon accounting, supply-chain disclosure, targets, and reporting.",
   "license": "Apache-2.0",
   "private": true,
+  "engines": {
+    "node": ">=20.9.0"
+  },
   "scripts": {
     "dev": "next dev --webpack",
     "build": "next build",

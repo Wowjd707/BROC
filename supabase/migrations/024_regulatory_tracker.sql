@@ -151,9 +151,23 @@ GRANT SELECT ON regulatory_items, regulatory_updates TO authenticated;
 -- No write policies: service role or migration only.
 
 -- ─── Seed ────────────────────────────────────────────────────────────────────
--- Researched 2026-09-04. ON CONFLICT DO UPDATE so a re-run corrects content;
--- is_active is deliberately not overwritten, so an operator who retires a row
--- locally does not have it resurrected by a later re-run.
+-- Researched 2026-09-04. Seeds an EMPTY tracker only.
+--
+-- Originally ON CONFLICT DO UPDATE, "so a re-run corrects content". That
+-- stopped being true once later migrations moved the content on: 033 recoded
+-- `category`, and 055 and 057 re-verified entries against newer sources. Since
+-- 033, a re-run of this file failed on the category constraint (documented as
+-- the one exception to "008 onward is re-runnable"); had it not, it would have
+-- put September's text and verification dates back over the newer ones. Now a
+-- fresh install gets exactly the same rows as before, an installed one is left
+-- alone, and the exception is gone (December 2026). Corrections to tracker
+-- content go in a new migration, as 055 and 057 do.
+
+DO $seed$
+BEGIN
+IF EXISTS (SELECT 1 FROM regulatory_items) THEN
+  RETURN;
+END IF;
 
 INSERT INTO regulatory_items
   (code, name, category, jurisdiction, topics, stage, status_summary, key_points,
@@ -219,3 +233,6 @@ ON CONFLICT (code) DO UPDATE SET
   last_verified       = EXCLUDED.last_verified,
   display_order       = EXCLUDED.display_order,
   updated_at          = NOW();
+
+END
+$seed$;

@@ -43,6 +43,14 @@ CATEGORY_UNIT = {
 }
 PER_KWH = ('scope2_location', 'scope2_residual', 'scope2_heat')
 
+# The Scope 3 library import contract (lib/factor-import-core.ts,
+# FACTOR_IMPORT_COLUMNS), which differs from the Scope 1/2 one above.
+SCOPE3_COLUMNS = [
+    'category_number', 'method', 'activity_key', 'label', 'factor_value',
+    'activity_unit', 'region', 'factor_source', 'data_year',
+    'effective_from', 'effective_to', 'notes',
+]
+
 COLUMNS = ['factor_category', 'factor_key', 'label', 'co2e_factor', 'unit',
            'factor_source', 'data_year', 'effective_from', 'effective_to', 'notes']
 
@@ -140,12 +148,19 @@ def cmd_build(args) -> int:
     eff_to = m.get('effective_to') or ''
 
     out_rows: list[dict] = []
+    s3_rows: list[dict] = []
     skipped = 0
 
     for group in m['groups']:
         category = group['category']
-        if category not in CATEGORY_UNIT:
+        scope3 = category == 'scope3'
+        if not scope3 and category not in CATEGORY_UNIT:
             sys.exit(f"unknown category '{category}'")
+        if scope3:
+            missing = [k for k in ('category_number', 'method', 'activity_unit') if not group.get(k)]
+            if missing:
+                sys.exit(f"a scope3 group needs {', '.join(missing)}: the Scope 3 library is keyed by "
+                         f"category and method, and the factor's denominator must be stated, not assumed")
         _, ws = load_sheet(src_file, group['sheet'])
         header_row = int(group.get('header_row', 1))
         # A key may be one column, or several joined (long layouts where a
@@ -153,7 +168,7 @@ def cmd_build(args) -> int:
         key_cols = group['key_column'] if isinstance(group['key_column'], list) else [group['key_column']]
         val_col = group['value_column']
         label_col = group.get('label_column')
-        source_unit = group.get('source_unit', CATEGORY_UNIT[category])
+        source_unit = group.get('source_unit', CATEGORY_UNIT.get(category, ''))
         energy_content = group.get('energy_content_mmbtu_per_unit')
         note = group.get('note') or ''
         group_source = group.get('factor_source') or factor_source
@@ -205,8 +220,6 @@ def cmd_build(args) -> int:
             except (TypeError, ValueError):
                 skipped += 1
                 continue
-<<<<<<< HEAD
-=======
             label = str(raw[li]).strip() if li is not None and li < len(raw) and raw[li] is not None else ''
             if not label and len(key_cols) > 1:
                 label = str(key)
@@ -230,13 +243,11 @@ def cmd_build(args) -> int:
                     'notes': note,
                 })
                 continue
->>>>>>> 5f8694d (Scope 3 factor packs (UK 643, US 2,032), first-run checklist, year-end checks, review fixes)
             try:
                 converted = convert(num, category, source_unit, energy_content)
             except (ValueError, KeyError) as e:
                 sys.exit(f"sheet '{group['sheet']}', key '{key}': {e}")
 
-            label = str(raw[li]).strip() if li is not None and li < len(raw) and raw[li] is not None else ''
             for factor_key in (sites if per_site else [str(key).strip()]):
                 out_rows.append({
                     'factor_category': category,
@@ -266,14 +277,29 @@ def cmd_build(args) -> int:
             sys.exit(f"two rows for {k[0]}/{k[1]}: groups overlap. Each key may come from one row of the source.")
         seen[k] = i
 
-    out = base / 'factors.csv'
-    with out.open('w', newline='', encoding='utf-8') as fh:
-        w = csv.DictWriter(fh, fieldnames=COLUMNS)
-        w.writeheader()
-        w.writerows(out_rows)
+    s3_seen: set[tuple] = set()
+    for r in s3_rows:
+        k = (r['category_number'], r['method'], r['activity_key'], r['region'])
+        if k in s3_seen:
+            sys.exit(f"two Scope 3 rows for category {k[0]} / {k[1]} / {k[2]}: the key column is not unique "
+                     f"in the rows this mapping selects. Add a filter.")
+        s3_seen.add(k)
 
-    print(f"wrote {out} — {len(out_rows)} rows ({skipped} non-numeric or blank rows skipped)")
-    print(f"\nNow: ./verify.py {out}")
+    written = []
+    for name, rows_out, cols in (('factors.csv', out_rows, COLUMNS), ('scope3-factors.csv', s3_rows, SCOPE3_COLUMNS)):
+        if not rows_out:
+            continue
+        out = base / name
+        with out.open('w', newline='', encoding='utf-8') as fh:
+            w = csv.DictWriter(fh, fieldnames=cols, lineterminator='\n')
+            w.writeheader()
+            w.writerows(rows_out)
+        written.append(out)
+        print(f"wrote {out} — {len(rows_out)} rows")
+    if not written:
+        sys.exit("no rows written: check the sheet, header_row and filters with inspect")
+    print(f"({skipped} non-numeric or blank rows skipped)")
+    print("\nNow: " + " && ".join(f"./verify.py {o}" for o in written))
     print("Then spot-check ten rows by hand against the source document, across\n"
           "different tables. Ten catches both transcription and unit errors; one does not.")
     return 0

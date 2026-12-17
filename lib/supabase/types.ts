@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_usage: {
+        Row: {
+          calls: number
+          day: string
+          organization_id: string
+        }
+        Insert: {
+          calls?: number
+          day: string
+          organization_id: string
+        }
+        Update: {
+          calls?: number
+          day?: string
+          organization_id?: string
+        }
+        Relationships: []
+      }
       audit_log: {
         Row: {
           action: string
@@ -4209,6 +4227,7 @@ export type Database = {
       auth_in_sandbox: { Args: never; Returns: boolean }
       auth_org_id: { Args: never; Returns: string }
       auth_user_role: { Args: never; Returns: string }
+      claim_ai_call: { Args: { daily_limit: number }; Returns: boolean }
       close_reporting_year: { Args: { p_year: number; p_note?: string | null }; Returns: string }
       delete_business_metric_value: { Args: { p_id: string }; Returns: undefined }
       provision_sandbox: { Args: never; Returns: string }

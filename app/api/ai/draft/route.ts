@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { claimAiCall } from '@/lib/ai/usage';
 import { createServerClient } from '@/lib/supabase/server';
 import { getAiProvider, AiProviderError } from '@/lib/ai';
 import { buildDisclosureNarrativePrompt, AI_TASK_MAX_TOKENS } from '@/lib/ai/tasks';
@@ -41,11 +42,12 @@ export async function POST(request: NextRequest) {
 
   const { data: profile } = await supabase
     .from('users')
-    .select('role, organizations!users_organization_id_fkey(name, reporting_year_start), active_organization:organizations!users_active_organization_id_fkey(name, reporting_year_start)')
+    .select('role, is_active, organizations!users_organization_id_fkey(name, reporting_year_start), active_organization:organizations!users_active_organization_id_fkey(name, reporting_year_start)')
     .eq('id', user.id)
     .single();
 
-  if (profile?.role !== 'admin' && profile?.role !== 'editor') {
+  // is_active as well as role: a deactivated user can still read their own row.
+  if (!profile?.is_active || (profile.role !== 'admin' && profile.role !== 'editor')) {
     return NextResponse.json(
       { error: 'Only an admin or editor can draft disclosure narratives.' },
       { status: 403 },
@@ -103,6 +105,11 @@ export async function POST(request: NextRequest) {
     facts,
     existingNarrative: body.existingNarrative?.trim() || null,
   });
+
+  // One request from the organization's daily allowance (migration 062),
+  // taken only once the request is known to be valid.
+  const overLimit = await claimAiCall(supabase);
+  if (overLimit) return NextResponse.json({ error: overLimit }, { status: 429 });
 
   try {
     const result = await provider.complete({

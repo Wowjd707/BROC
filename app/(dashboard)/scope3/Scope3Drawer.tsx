@@ -14,6 +14,8 @@ import {
 } from '@/lib/scope3';
 import type { Scope3Category, Scope3Factor } from '@/lib/supabase/types';
 import type { SupplierDeclaration } from '@/lib/supplier-data-core';
+import { FactorPicker } from './FactorPicker';
+import { SEARCH_THRESHOLD } from '@/lib/scope3-factor-search';
 
 interface Props {
   open: boolean;
@@ -297,16 +299,25 @@ export function Scope3Drawer({
                   )}
                 </p>
               ) : (
-                <Select value={factorId} onValueChange={changeFactor}>
-                  <SelectTrigger error={errors.factor}><SelectValue placeholder="Select factor…" /></SelectTrigger>
-                  <SelectContent>
-                    {availableFactors.map(f => (
-                      <SelectItem key={f.id} value={f.id}>
-                        {(f.label || f.activity_key)} — {fmtFactor(f.factor_value)} kg/{perUnit(f.activity_unit)} ({f.factor_source} {f.data_year})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <>
+                  {availableFactors.length > SEARCH_THRESHOLD ? (
+                    <FactorPicker factors={availableFactors} value={factorId} onChange={changeFactor} error={errors.factor}
+                      describe={(f) => `${f.label || f.activity_key} — ${fmtFactor(f.factor_value)} kg/${perUnit(f.activity_unit)} (${f.factor_source} ${f.data_year})`} />
+                  ) : (
+                    <Select value={factorId} onValueChange={changeFactor}>
+                      <SelectTrigger error={errors.factor}><SelectValue placeholder="Select factor…" /></SelectTrigger>
+                      <SelectContent>
+                        {availableFactors.map(f => (
+                          <SelectItem key={f.id} value={f.id}>
+                            {(f.label || f.activity_key)} — {fmtFactor(f.factor_value)} kg/{perUnit(f.activity_unit)} ({f.factor_source} {f.data_year})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  {/* A factor's notes carry its basis, e.g. which year's dollars a spend factor is per. */}
+                  {selectedFactor?.notes && <p className="mt-1.5 text-xs text-amber-800">{selectedFactor.notes}</p>}
+                </>
               )
             ) : (
               <div className="space-y-3">

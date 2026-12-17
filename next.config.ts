@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import path from "node:path";
 
 const projectRoot = path.resolve(__dirname);
@@ -58,4 +59,20 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// The Supabase URL and anon key are baked into the browser bundle when the app
+// is built, and pages that sign people in are pre-rendered then. Without them
+// the build fails deep inside a pre-render with a message about @supabase/ssr;
+// say what is missing instead, before any work is done.
+export default function config(phase: string): NextConfig {
+  if (phase === PHASE_PRODUCTION_BUILD) {
+    const missing = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY'].filter((k) => !process.env[k]);
+    if (missing.length > 0) {
+      throw new Error(
+        `Building BROC needs ${missing.join(' and ')}: they are built into the browser bundle. ` +
+        'Put them in .env.local (README, "Configure environment"), set them in your host\'s ' +
+        'environment variables, or pass them as --build-arg to docker build (docs/DEPLOY.md).',
+      );
+    }
+  }
+  return nextConfig;
+}

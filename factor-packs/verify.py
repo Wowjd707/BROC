@@ -207,6 +207,90 @@ def verify(path: str, strict: bool, allow_outliers: bool) -> Report:
     return r
 
 
+# ── Scope 3 library packs (scope3-factors.csv) ──────────────────────────────
+# The Scope 3 library has its own import contract (lib/factor-import-core.ts).
+SCOPE3_COLUMNS = [
+    'category_number', 'method', 'activity_key', 'label', 'factor_value',
+    'activity_unit', 'region', 'factor_source', 'data_year',
+    'effective_from', 'effective_to', 'notes',
+]
+# Mirrors SCOPE3_METHODS in lib/scope3.ts.
+SCOPE3_METHODS = {'supplier_specific', 'average_data', 'spend_based', 'distance_based', 'fuel_based',
+                  'waste_type_specific', 'asset_specific', 'site_specific', 'franchise_specific',
+                  'investment_specific'}
+# kg CO2e per unit of currency. Spend-based supply-chain factors run from a few
+# hundredths (services) to single digits (landfill, cement): a value past 15 is
+# almost certainly per thousand dollars, or grams read as kilograms.
+CURRENCY_BAND = (0.0, 15.0)
+CURRENCIES = {'usd', 'eur', 'gbp'}
+
+
+def verify_scope3(path: str, strict: bool, allow_outliers: bool) -> Report:
+    r = Report()
+    with open(path, newline='', encoding='utf-8-sig') as fh:
+        reader = csv.DictReader(fh)
+        if (reader.fieldnames or []) != SCOPE3_COLUMNS:
+            r.error(None, f"columns must be exactly {', '.join(SCOPE3_COLUMNS)}")
+            return r
+        rows = list(reader)
+    if not rows:
+        r.error(None, "the file has a header but no rows")
+        return r
+    windows: dict[tuple, list[tuple[date, date | None, int]]] = defaultdict(list)
+    sources: set[str] = set()
+    for i, row in enumerate(rows, start=2):
+        cat = (row['category_number'] or '').strip()
+        if not cat.isdigit() or not 1 <= int(cat) <= 15:
+            r.error(i, f"category_number '{cat}' is not 1-15"); continue
+        method = (row['method'] or '').strip()
+        if method not in SCOPE3_METHODS:
+            r.error(i, f"method '{method}' is not one BROC knows"); continue
+        key = (row['activity_key'] or '').strip()
+        if not key:
+            r.error(i, "activity_key is empty"); continue
+        unit = (row['activity_unit'] or '').strip()
+        if not unit:
+            r.error(i, "activity_unit is empty: the factor's denominator must be stated"); continue
+        try:
+            val = float(row['factor_value'])
+        except ValueError:
+            r.error(i, f"factor_value '{row['factor_value']}' is not a number"); continue
+        if val < 0:
+            r.error(i, f"factor_value is negative ({val})")
+        elif val == 0:
+            r.warn(i, f"factor_value is exactly 0 for '{key}': confirm it is really zero, not missing")
+        elif unit.lower() in CURRENCIES and not (CURRENCY_BAND[0] <= val <= CURRENCY_BAND[1]):
+            msg = (f"factor_value {val} kg CO2e/{unit} is outside {CURRENCY_BAND[0]}-{CURRENCY_BAND[1]}: "
+                   f"usually a per-thousand or grams-for-kilograms error")
+            (r.warn if allow_outliers else r.error)(i, msg)
+        src = (row['factor_source'] or '').strip()
+        if not src:
+            r.error(i, "factor_source is empty")
+        else:
+            sources.add(src)
+        yr = (row['data_year'] or '').strip()
+        if not yr.isdigit() or not (1990 <= int(yr) <= date.today().year + 1):
+            r.error(i, f"data_year '{yr}' is not a plausible year")
+        ef = parse_date((row['effective_from'] or '').strip())
+        if ef is None:
+            r.error(i, f"effective_from '{row['effective_from']}' is not YYYY-MM-DD"); continue
+        et_raw = (row['effective_to'] or '').strip()
+        et = parse_date(et_raw) if et_raw else None
+        if et_raw and (et is None or et <= ef):
+            r.error(i, f"effective_to '{et_raw}' is not a date after effective_from"); continue
+        windows[(cat, method, key, (row['region'] or '').strip())].append((ef, et, i))
+    for k, ws in windows.items():
+        ws.sort(key=lambda w: w[0])
+        for a, b in zip(ws, ws[1:]):
+            if a[1] is None or a[1] > b[0]:
+                r.error(None, f"rows {a[2]} and {b[2]} both cover {'/'.join(k)} from {b[0]}")
+    if strict and r.warnings:
+        r.errors.extend(f"(strict) {w}" for w in r.warnings)
+        r.warnings = []
+    print(f"{path}: {len(rows)} rows, {len(windows)} distinct factors, {len(sources)} distinct sources")
+    return r
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('csv_path')
@@ -215,7 +299,14 @@ def main() -> int:
                     help='report values outside the plausibility band as warnings rather than errors')
     args = ap.parse_args()
 
-    r = verify(args.csv_path, args.strict, args.allow_outliers)
+    try:
+        with open(args.csv_path, encoding='utf-8-sig') as fh:
+            first = fh.readline()
+    except FileNotFoundError:
+        print(f"no such file: {args.csv_path}")
+        return 1
+    check = verify_scope3 if first.startswith('category_number') else verify
+    r = check(args.csv_path, args.strict, args.allow_outliers)
 
     for w in r.warnings:
         print(f"  warning: {w}")

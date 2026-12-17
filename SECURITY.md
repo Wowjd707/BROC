@@ -43,6 +43,12 @@ Every tenant table carries `organization_id` and has row-level security on.
 write policies additionally allowlist roles. The database will not return
 another organization's rows regardless of what the application asks for.
 
+What a row points *at* is held to the same rule: a project, product, site,
+survey invitation or compliance record can only reference another row of its
+own organization (restrictive policies since migrations 045 and 061), so ids
+from another workspace — including the practice workspace a user also belongs
+to — are refused rather than stored.
+
 This is deliberate and it is the property to protect. Application-layer
 filtering is a defence in depth, not the boundary. **A pull request that adds a
 tenant table without RLS is a security bug, not a style issue.**
@@ -54,8 +60,9 @@ Two specific rules that have caused real problems:
   around RLS rather than fix the policy.
 - Never reach for the service-role client to "just make this query work". That
   client bypasses RLS entirely. If a query needs it, the policy is wrong. The
-  deliberate exceptions are few and each says why: the survey endpoints (no
-  session to check), and the entry writes in `lib/entries.ts` (below).
+  deliberate exceptions are few and each says why: the survey and site request
+  link endpoints (no session to check), and the entry writes in
+  `lib/entries.ts` (below).
 
 ### The service-role key is the crown jewel
 
@@ -93,18 +100,29 @@ log still names the person, from the `created_by`, `corrected_by` and
 `deleted_by` the server records on the row. If you add a writer to these
 tables, put it in `lib/entries.ts` and keep those checks.
 
-### Public surveys are tokenized and narrow
+### Public links are tokenized and narrow
 
-Supplier surveys are reachable without an account at `/survey/[token]`. A token
-grants access to one survey and nothing else. Treat any widening of that scope
-as a serious finding.
+Two things are reachable without an account, each by a 256-bit token in its
+link: a supplier survey at `/survey/[token]`, and a site's monthly data request
+at `/site-request/[token]`. A token grants access to that one survey or request
+and nothing else. Treat any widening of that scope as a serious finding.
 
-The save and submit endpoints are the only unauthenticated writes in the
-application, and they use the service role (no RLS policy can admit someone
-holding a token rather than a session). Their input control is therefore
-entirely in code: answers are accepted only for question ids that belong to
-that survey, only as bounded-length text, and a submission must answer every
-required question that is visible. See `lib/survey-answers-core.ts`.
+Their endpoints are the only unauthenticated writes in the application, and
+they use the service role (no RLS policy can admit someone holding a token
+rather than a session). Their input control is therefore entirely in code:
+
+- Survey answers are accepted only for question ids that belong to that
+  survey, only as bounded-length text, and a submission must answer every
+  required question that is visible (`lib/survey-answers-core.ts`).
+- A site request accepts only the lines it asked for, as numbers in the units
+  that line allows, once; it writes only that request's submission, never an
+  entry. Entries are created when an editor accepts it, through the same server
+  path and checks as typing them in (`lib/site-request-core.ts`,
+  `lib/site-requests.ts`).
+- A document attached to a site request goes straight from the browser into a
+  folder fixed by the server for that request, through a one-time upload slot,
+  within the evidence bucket's size and type limits. The submission may only
+  name files in that folder, and each must exist there.
 
 ### Sign-up closes after the first organization
 
@@ -137,7 +155,13 @@ Settings → Team → Deactivate sets `users.is_active = false`. Since migration
 037 the RLS helpers resolve an inactive profile to no organization, so a
 deactivated user can still authenticate with Supabase but reads and writes
 nothing. Only an administrator can change `is_active`, and never on their own
-row. (Before 037 the flag was not read anywhere — deactivation was cosmetic.
+row.
+
+A deactivated user can still read their own `users` row, role included, so the
+server checks `is_active` itself wherever it acts on a role without asking the
+database: `resolveOrgContext`, the AI routes, the regulatory review routes, and
+the application shell, which shows a deactivated user a notice instead of an
+empty application. (Before 037 the flag was not read anywhere — deactivation was cosmetic.
 If you run an older build, also block the user in Supabase Auth.)
 
 ### Evidence attachments are private
@@ -160,6 +184,12 @@ file's column names and up to three values from each unmatched column, only
 when a person clicks *Suggest with AI*, and the answer is reduced to field →
 column pairs naming real fields and the columns sent, so the route cannot be
 used to relay arbitrary text to the model and read the reply.
+
+Every AI request a person makes takes one from their organization's daily
+allowance first (migration 062, `AI_DAILY_LIMIT`, 500 a day by default, `0` to
+turn it off), counted in the database where no session can reset it. Your
+provider key is your bill; the allowance bounds what a runaway script or a
+compromised account can spend in a day.
 
 If you turn it on, you are sending the data in those tasks to whichever
 provider you configured. That is your decision to make and your DPA to hold.

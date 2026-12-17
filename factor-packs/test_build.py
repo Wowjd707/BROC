@@ -119,6 +119,36 @@ def test_verify_accepts_the_output():
     assert v.returncode == 0, v.stdout + v.stderr
 
 
+def test_scope3_group_writes_the_scope3_contract_and_verifies():
+    from openpyxl import Workbook
+    d = Path(tempfile.mkdtemp())
+    wb = Workbook(); ws = wb.active; ws.title = 'CO2e'
+    ws.append(['2017 NAICS Code', '2017 NAICS Title', 'GHG', 'Unit', 'Supply Chain Emission Factors with Margins'])
+    ws.append(['331110', 'Iron and steel mills', 'All GHGs', 'kg CO2e/2024 USD, purchaser price', 1.5])
+    ws.append(['524210', 'Insurance agencies', 'All GHGs', 'kg CO2e/2024 USD, purchaser price', 0.03])
+    wb.save(d / 'sef.xlsx')
+    m = {'source_file': 'sef.xlsx', 'factor_source': 'Synthetic test set', 'data_year': 2024,
+         'effective_from': '2024-01-01', 'effective_to': None,
+         'groups': [{'category': 'scope3', 'category_number': 1, 'method': 'spend_based', 'activity_unit': 'USD',
+                     'region': 'US', 'sheet': 'CO2e', 'header_row': 1, 'key_column': '2017 NAICS Code',
+                     'label_column': '2017 NAICS Title', 'value_column': 'Supply Chain Emission Factors with Margins',
+                     'note': 'per 2024 USD'}]}
+    (d / 'mapping.json').write_text(json.dumps(m))
+    p = subprocess.run([sys.executable, str(HERE / 'build.py'), 'build', str(d / 'mapping.json')], capture_output=True, text=True)
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert not (d / 'factors.csv').exists()
+    out = list(csv.DictReader((d / 'scope3-factors.csv').open()))
+    assert [(r['activity_key'], r['factor_value'], r['activity_unit'], r['method']) for r in out] == \
+        [('331110', '1.5', 'USD', 'spend_based'), ('524210', '0.03', 'USD', 'spend_based')], out
+    v = subprocess.run([sys.executable, str(HERE / 'verify.py'), str(d / 'scope3-factors.csv')], capture_output=True, text=True)
+    assert v.returncode == 0, v.stdout + v.stderr
+    # A per-thousand-dollar value is caught.
+    ws['E2'] = 1500; wb.save(d / 'sef.xlsx')
+    subprocess.run([sys.executable, str(HERE / 'build.py'), 'build', str(d / 'mapping.json')], capture_output=True, text=True)
+    v = subprocess.run([sys.executable, str(HERE / 'verify.py'), str(d / 'scope3-factors.csv')], capture_output=True, text=True)
+    assert v.returncode == 1 and 'outside' in v.stdout, v.stdout
+
+
 if __name__ == '__main__':
     tests = [v for k, v in sorted(globals().items()) if k.startswith('test_')]
     failed = 0

@@ -23,11 +23,11 @@ export async function POST(request: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Not authenticated.' }, { status: 401 });
 
   const { data: profile } = await supabase
-    .from('users').select('role').eq('id', user.id).single();
+    .from('users').select('role, is_active').eq('id', user.id).single();
 
   // Approving a change edits reference data every user of this deployment
   // reads, so running the watch is an admin action rather than an editor one.
-  if (profile?.role !== 'admin') {
+  if (!profile?.is_active || profile.role !== 'admin') {
     return NextResponse.json(
       { error: 'Only an admin can run the regulatory watch.' },
       { status: 403 },

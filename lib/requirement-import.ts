@@ -26,8 +26,8 @@ export async function importRequirementCsv(csvText: string): Promise<ImportSumma
     return { imported: 0, failed: 1, errors: [{ line: 0, message: 'Not authenticated.' }] };
   }
   const { data: profile } = await supabase
-    .from('users').select('role').eq('id', user.id).single();
-  if (profile?.role !== 'admin') {
+    .from('users').select('role, is_active').eq('id', user.id).single();
+  if (!profile?.is_active || profile.role !== 'admin') {
     return {
       imported: 0,
       failed: 1,

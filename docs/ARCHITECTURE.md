@@ -503,6 +503,11 @@ Fully optional and off by default. `AI_PROVIDER` unset means `getAiProvider()`
 returns null, every affordance disappears, and nothing else changes — no core
 feature has a code path through it.
 
+Every request a person makes takes one from the organization's daily allowance
+before the provider is called (`lib/ai/usage.ts`, `claim_ai_call()` in
+migration 062): `AI_DAILY_LIMIT`, 500 by default, counted per UTC day where no
+session can reset it. Past it, the route answers 429 and says why.
+
 **Provider-agnostic by a deliberately small interface** (`lib/ai/types.ts`):
 system prompt, messages, token ceiling, optional PDF or image attachments, text
 back. Adapters exist for Anthropic

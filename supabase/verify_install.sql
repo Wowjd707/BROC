@@ -528,6 +528,19 @@ checks(sort_key, check_name, status, detail) AS (
                          AND column_name = 'reminder_interval_days')
       THEN 'PASS' ELSE 'FAIL' END,
     'Without 060, the Site data requests page and the daily reminder job fail. Re-apply 060 if this fails.'
+
+  UNION ALL SELECT 53, 'References stay inside the organization',
+    CASE WHEN (SELECT count(*) FROM pg_policies
+                WHERE schemaname = 'public' AND permissive = 'RESTRICTIVE'
+                  AND (policyname LIKE '%\_own\_org\_insert' OR policyname LIKE '%\_own\_org\_update')) >= 36
+      THEN 'PASS' ELSE 'FAIL' END,
+    'Without 061, a project, product, site or survey invitation can be saved pointing at another organization''s row. Re-apply 061 if this fails.'
+
+  UNION ALL SELECT 54, 'The daily AI allowance is in place',
+    CASE WHEN to_regclass('public.ai_usage') IS NOT NULL
+          AND EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'claim_ai_call')
+      THEN 'PASS' ELSE 'FAIL' END,
+    'Without 062, AI requests are not counted against AI_DAILY_LIMIT (they still work). Re-apply 062 if this fails.'
 )
 
 SELECT

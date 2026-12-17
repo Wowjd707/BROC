@@ -30,10 +30,11 @@ export default async function DashboardLayout({
     .eq('id', user.id)
     .single();
 
-  // No readable profile means a deactivated account (migration 037 resolves an
-  // inactive profile to no organization, which also hides the row itself).
-  // Say so, rather than render an application in which every query is empty.
-  if (!userProfile) {
+  // No profile, or a deactivated one. A deactivated user can still read their
+  // own row (users_select_org_or_self, migration 032) but nothing else
+  // (migration 037), so say so rather than render an application in which
+  // every query is empty.
+  if (!userProfile || !userProfile.is_active) {
     return <NoProfileNotice email={user.email ?? null} />;
   }
 

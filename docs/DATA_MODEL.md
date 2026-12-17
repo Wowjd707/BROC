@@ -957,6 +957,8 @@ date it was last verified.
 | 053 | Fixes from the December review: `cbam_supplier_factors` UPDATE gets a `WITH CHECK` and may not name another organization's supplier; `delete_business_metric_value()` (a business metric figure could not be deleted before); `import_batches.commit_started_at`, so a batch is committed once |
 | 054 | CBAM certificates: `cbam_certificate_transactions` (bought, surrendered, repurchased, cancelled, per emissions year) and `cbam_holding_checks` (the registry's quarter-end figure); capability map description |
 | 055 | EUDR tracker entry rewritten from the texts as of 8 December 2026 (Delegated Regulation (EU) 2026/2102 in force), only where it still holds the 024 seed wording; feed entry for the amendment |
+| 062 | `ai_usage` and `claim_ai_call()`: AI requests per organization per UTC day, checked against `AI_DAILY_LIMIT` before each provider call |
+| 061 | Restrictive policies so 18 references on older tables (projects, products, sites, survey invitations, EUDR, imports …) can only point at the organization's own rows |
 | 060 | `site_data_requests.reminder_interval_days/reminder_max`: automatic reminders for site requests, sent by the daily reminder job |
 | 059 | `sites.data_contact_name/email` and `site_data_requests`: monthly figures requested from each site's contact by link, accepted into entries by an editor |
 | 058 | `data_review_decisions`: dismissing a data review finding with a reason, and reopening it; append-only, who and when set by trigger |

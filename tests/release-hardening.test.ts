@@ -84,6 +84,18 @@ describe('deactivation', () => {
     expect(orgs.rows).toHaveLength(0);
   });
 
+  it('a deactivated user can still read their own row, marked inactive', async () => {
+    // Why the server checks is_active itself (lib/org-context.ts, the AI and
+    // regulatory routes, the dashboard layout): the role is readable, so a
+    // check on the role alone would let a deactivated user through.
+    await h.signIn(leaver);
+    const { rows } = await h.db.query<{ role: string; is_active: boolean }>(
+      `SELECT role, is_active FROM users WHERE id = $1`, [leaver]);
+    await h.asServiceRole();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].is_active).toBe(false);
+  });
+
   it('a deactivated user writes nothing', async () => {
     await h.signIn(leaver);
     let refused = false;
