@@ -2,7 +2,11 @@
  * Migrations 038 and 039 — the corrected reference factors and the Scope 2 /
  * outside-the-scopes columns, pinned against a real Postgres running the real
  * migrations. Each expected value is the published figure (or computed only
- * from it); the migration comments carry the arithmetic.
+ * from it); the migration comments carry the arithmetic. 064 regenerated the
+ * Scope 1 and Scope 2 values from the publishers' files without rounding and
+ * with the non-fossil methane GWP for combustion
+ * (tests/reference-factors-064.test.ts); the values below are as they stand
+ * after it.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
@@ -22,18 +26,18 @@ describe('migration 038: reference factors match their cited sources', () => {
   it('stores Scope 1 fuels as CO2e at AR6 (EPA Hub 2024 Table 1)', async () => {
     const gas = await one<{ co2e_factor: string; factor_source: string }>(
       `SELECT co2e_factor, factor_source FROM scope1_emission_factors WHERE fuel_type = 'natural_gas'`);
-    // 53.06 + 1.0 g × 29.8 + 0.10 g × 273 = 53.12
-    expect(Number(gas.co2e_factor)).toBeCloseTo(53.12, 6);
-    expect(gas.factor_source).toBe('EPA_2024_AR6');
+    // 53.06 + 1.0 g × 27.0 + 0.10 g × 273 = 53.1143 (064; 038 used 29.8 and two decimals)
+    expect(Number(gas.co2e_factor)).toBeCloseTo(53.1143, 6);
+    expect(gas.factor_source).toBe('EPA_2025_AR6');
     const lpg = await one<{ co2e_factor: string }>(
       `SELECT co2e_factor FROM scope1_emission_factors WHERE fuel_type = 'lpg'`);
-    expect(Number(lpg.co2e_factor)).toBeCloseTo(61.96, 6);
+    expect(Number(lpg.co2e_factor)).toBeCloseTo(61.9548, 6);
   });
 
   it('keeps biogenic CO2 out of the wood factor and records it separately (039)', async () => {
     const wood = await one<{ co2e_factor: string; biogenic_co2_factor: string }>(
       `SELECT co2e_factor, biogenic_co2_factor FROM scope1_emission_factors WHERE fuel_type = 'wood_biomass'`);
-    expect(Number(wood.co2e_factor)).toBeCloseTo(1.18, 6);
+    expect(Number(wood.co2e_factor)).toBeCloseTo(1.1772, 6); // 7.2 g × 27.0 + 3.6 g × 273
     expect(Number(wood.biogenic_co2_factor)).toBeCloseTo(93.8, 6);
   });
 
@@ -42,12 +46,12 @@ describe('migration 038: reference factors match their cited sources', () => {
       `SELECT geographic_identifier, co2e_factor FROM scope2_emission_factors
        WHERE factor_type = 'electricity' AND geographic_identifier IN ('NYCW', '10001', 'RFCW', '60601', 'US')`)).rows;
     const by = Object.fromEntries(rows.map((r) => [r.geographic_identifier, Number(r.co2e_factor)]));
-    // 865.7 lb/MWh × 0.45359237 / 1000
-    expect(by.NYCW).toBeCloseTo(0.3927, 6);
-    expect(by['10001']).toBeCloseTo(0.3927, 6);
-    expect(by.RFCW).toBeCloseTo(0.4155, 6);
-    expect(by['60601']).toBeCloseTo(0.4155, 6);
-    expect(by.US).toBeCloseTo(0.3497, 6);
+    // 865.744 lb/MWh × 0.45359237 / 1000, to six decimals since 064
+    expect(by.NYCW).toBeCloseTo(0.392695, 6);
+    expect(by['10001']).toBeCloseTo(0.392695, 6);
+    expect(by.RFCW).toBeCloseTo(0.415515, 6);
+    expect(by['60601']).toBeCloseTo(0.415515, 6);
+    expect(by.US).toBeCloseTo(0.349667, 6);
   });
 
   it('uses AIB 2023 residual mixes and holds no unsourced US residual mix', async () => {

@@ -205,8 +205,8 @@ describe('calculateProjectSavings', () => {
       fuelTypeDisplaced: 'gasoline',
       mpg: 25,
     });
-    // 400 gal × 0.125 MMBtu/gal × 70.47 kg CO2e/MMBtu = 3,523.5
-    expect(r.estimatedCo2eReductionKgPerYear).toBe(Math.round(400 * 0.125 * 70.47));
+    // 400 gal × 0.125 MMBtu/gal × 70.4648 kg CO2e/MMBtu (EPA Hub 2025, AR6; migration 064) = 3,523.24
+    expect(r.estimatedCo2eReductionKgPerYear).toBe(Math.round(400 * 0.125 * 70.4648));
   });
 
   it('computes refrigerant leak reduction', () => {

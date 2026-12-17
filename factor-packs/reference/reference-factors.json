@@ -1,0 +1,322 @@
+{
+  "sources": {
+    "hub": {
+      "file": "ghg-emission-factors-hub-2025.xlsx",
+      "sha256": "43afb91d79b2ae765b3a447549d9e1021a144a407cec5eb804be9fcf69a668a7",
+      "edition": "Last Modified: January 15, 2025",
+      "table": "Table 1, Stationary Combustion"
+    },
+    "egrid": {
+      "file": "summary_tables_rev2.xlsx",
+      "sha256": "3c8c429110f08ccdc9b32707eb0784e3528a3ecd2706637168dc11457c5f1a47",
+      "table": "1. Subregion Output Emission Rates (eGRID2023)",
+      "column": "Total output emission rates, CO2e, lb/MWh"
+    },
+    "gwp": {
+      "CH4_non_fossil": "27.0",
+      "N2O": "273",
+      "source": "GHG Protocol, IPCC Global Warming Potential Values, v2.0 (7 August 2024), AR6"
+    }
+  },
+  "scope1": {
+    "natural_gas": {
+      "hub_row": "Natural Gas",
+      "heat_content": 0.001026,
+      "heat_unit": "mmBtu per scf",
+      "kg_co2": "53.06",
+      "g_ch4": "1",
+      "g_n2o": "0.1",
+      "kg_co2e_per_mmbtu": "53.114300",
+      "biogenic_kg_co2_per_mmbtu": null
+    },
+    "diesel": {
+      "hub_row": "Distillate Fuel Oil No. 2",
+      "heat_content": 0.138,
+      "heat_unit": "mmBtu per gallon",
+      "kg_co2": "73.96",
+      "g_ch4": "3",
+      "g_n2o": "0.6",
+      "kg_co2e_per_mmbtu": "74.204800",
+      "biogenic_kg_co2_per_mmbtu": null
+    },
+    "fuel_oil_no2": {
+      "hub_row": "Distillate Fuel Oil No. 2",
+      "heat_content": 0.138,
+      "heat_unit": "mmBtu per gallon",
+      "kg_co2": "73.96",
+      "g_ch4": "3",
+      "g_n2o": "0.6",
+      "kg_co2e_per_mmbtu": "74.204800",
+      "biogenic_kg_co2_per_mmbtu": null
+    },
+    "fuel_oil_no4": {
+      "hub_row": "Distillate Fuel Oil No. 4",
+      "heat_content": 0.146,
+      "heat_unit": "mmBtu per gallon",
+      "kg_co2": "75.04",
+      "g_ch4": "3",
+      "g_n2o": "0.6",
+      "kg_co2e_per_mmbtu": "75.284800",
+      "biogenic_kg_co2_per_mmbtu": null
+    },
+    "fuel_oil_no6": {
+      "hub_row": "Residual Fuel Oil No. 6",
+      "heat_content": 0.15,
+      "heat_unit": "mmBtu per gallon",
+      "kg_co2": "75.1",
+      "g_ch4": "3",
+      "g_n2o": "0.6",
+      "kg_co2e_per_mmbtu": "75.344800",
+      "biogenic_kg_co2_per_mmbtu": null
+    },
+    "gasoline": {
+      "hub_row": "Motor Gasoline",
+      "heat_content": 0.125,
+      "heat_unit": "mmBtu per gallon",
+      "kg_co2": "70.22",
+      "g_ch4": "3",
+      "g_n2o": "0.6",
+      "kg_co2e_per_mmbtu": "70.464800",
+      "biogenic_kg_co2_per_mmbtu": null
+    },
+    "propane": {
+      "hub_row": "Propane",
+      "heat_content": 0.091,
+      "heat_unit": "mmBtu per gallon",
+      "kg_co2": "62.87",
+      "g_ch4": "3",
+      "g_n2o": "0.6",
+      "kg_co2e_per_mmbtu": "63.114800",
+      "biogenic_kg_co2_per_mmbtu": null
+    },
+    "lpg": {
+      "hub_row": "Liquefied Petroleum Gases (LPG)",
+      "heat_content": 0.092,
+      "heat_unit": "mmBtu per gallon",
+      "kg_co2": "61.71",
+      "g_ch4": "3",
+      "g_n2o": "0.6",
+      "kg_co2e_per_mmbtu": "61.954800",
+      "biogenic_kg_co2_per_mmbtu": null
+    },
+    "kerosene": {
+      "hub_row": "Kerosene",
+      "heat_content": 0.135,
+      "heat_unit": "mmBtu per gallon",
+      "kg_co2": "75.2",
+      "g_ch4": "3",
+      "g_n2o": "0.6",
+      "kg_co2e_per_mmbtu": "75.444800",
+      "biogenic_kg_co2_per_mmbtu": null
+    },
+    "coal_anthracite": {
+      "hub_row": "Anthracite",
+      "heat_content": 25.09,
+      "heat_unit": "mmBtu per short ton",
+      "kg_co2": "103.69",
+      "g_ch4": "11",
+      "g_n2o": "1.6",
+      "kg_co2e_per_mmbtu": "104.423800",
+      "biogenic_kg_co2_per_mmbtu": null
+    },
+    "coal_bituminous": {
+      "hub_row": "Bituminous",
+      "heat_content": 24.93,
+      "heat_unit": "mmBtu per short ton",
+      "kg_co2": "93.28",
+      "g_ch4": "11",
+      "g_n2o": "1.6",
+      "kg_co2e_per_mmbtu": "94.013800",
+      "biogenic_kg_co2_per_mmbtu": null
+    },
+    "coal_subbituminous": {
+      "hub_row": "Sub-bituminous",
+      "heat_content": 17.25,
+      "heat_unit": "mmBtu per short ton",
+      "kg_co2": "97.17",
+      "g_ch4": "11",
+      "g_n2o": "1.6",
+      "kg_co2e_per_mmbtu": "97.903800",
+      "biogenic_kg_co2_per_mmbtu": null
+    },
+    "coal_lignite": {
+      "hub_row": "Lignite",
+      "heat_content": 14.21,
+      "heat_unit": "mmBtu per short ton",
+      "kg_co2": "97.72",
+      "g_ch4": "11",
+      "g_n2o": "1.6",
+      "kg_co2e_per_mmbtu": "98.453800",
+      "biogenic_kg_co2_per_mmbtu": null
+    },
+    "wood_biomass": {
+      "hub_row": "Wood and Wood Residuals",
+      "heat_content": 17.48,
+      "heat_unit": "mmBtu per short ton",
+      "kg_co2": "93.8",
+      "g_ch4": "7.2",
+      "g_n2o": "3.6",
+      "kg_co2e_per_mmbtu": "1.177200",
+      "biogenic_kg_co2_per_mmbtu": "93.8"
+    },
+    "other_combustion": {
+      "hub_row": "Distillate Fuel Oil No. 2",
+      "heat_content": 0.138,
+      "heat_unit": "mmBtu per gallon",
+      "kg_co2": "73.96",
+      "g_ch4": "3",
+      "g_n2o": "0.6",
+      "kg_co2e_per_mmbtu": "74.204800",
+      "biogenic_kg_co2_per_mmbtu": null
+    }
+  },
+  "heat_only": {
+    "propane_gas_per_scf": {
+      "hub_row": "Propane Gas",
+      "heat_content": 0.002516,
+      "heat_unit": "mmBtu per scf"
+    }
+  },
+  "scope2": {
+    "AKGD": {
+      "name": "ASCC Alaska Grid",
+      "co2e_lb_per_mwh": "905.109",
+      "kg_per_kwh": "0.410551"
+    },
+    "AKMS": {
+      "name": "ASCC Miscellaneous",
+      "co2e_lb_per_mwh": "522.4",
+      "kg_per_kwh": "0.236957"
+    },
+    "AZNM": {
+      "name": "WECC Southwest",
+      "co2e_lb_per_mwh": "706.189",
+      "kg_per_kwh": "0.320322"
+    },
+    "CAMX": {
+      "name": "WECC California",
+      "co2e_lb_per_mwh": "429.983",
+      "kg_per_kwh": "0.195037"
+    },
+    "ERCT": {
+      "name": "ERCOT All",
+      "co2e_lb_per_mwh": "736.629",
+      "kg_per_kwh": "0.334129"
+    },
+    "FRCC": {
+      "name": "FRCC All",
+      "co2e_lb_per_mwh": "784.785",
+      "kg_per_kwh": "0.355972"
+    },
+    "HIMS": {
+      "name": "HICC Miscellaneous",
+      "co2e_lb_per_mwh": "1133.294",
+      "kg_per_kwh": "0.514054"
+    },
+    "HIOA": {
+      "name": "HICC Oahu",
+      "co2e_lb_per_mwh": "1498.947",
+      "kg_per_kwh": "0.679911"
+    },
+    "MROE": {
+      "name": "MRO East",
+      "co2e_lb_per_mwh": "1404.963",
+      "kg_per_kwh": "0.637280"
+    },
+    "MROW": {
+      "name": "MRO West",
+      "co2e_lb_per_mwh": "926.552",
+      "kg_per_kwh": "0.420277"
+    },
+    "NEWE": {
+      "name": "NPCC New England",
+      "co2e_lb_per_mwh": "543.178",
+      "kg_per_kwh": "0.246381"
+    },
+    "NWPP": {
+      "name": "WECC Northwest",
+      "co2e_lb_per_mwh": "635.267",
+      "kg_per_kwh": "0.288152"
+    },
+    "NYCW": {
+      "name": "NPCC NYC/Westchester",
+      "co2e_lb_per_mwh": "865.744",
+      "kg_per_kwh": "0.392695"
+    },
+    "NYLI": {
+      "name": "NPCC Long Island",
+      "co2e_lb_per_mwh": "1189.333",
+      "kg_per_kwh": "0.539472"
+    },
+    "NYUP": {
+      "name": "NPCC Upstate NY",
+      "co2e_lb_per_mwh": "242.776",
+      "kg_per_kwh": "0.110121"
+    },
+    "PRMS": {
+      "name": "Puerto Rico Miscellaneous",
+      "co2e_lb_per_mwh": "1548.53",
+      "kg_per_kwh": "0.702401"
+    },
+    "RFCE": {
+      "name": "RFC East",
+      "co2e_lb_per_mwh": "599.17",
+      "kg_per_kwh": "0.271779"
+    },
+    "RFCM": {
+      "name": "RFC Michigan",
+      "co2e_lb_per_mwh": "975.978",
+      "kg_per_kwh": "0.442696"
+    },
+    "RFCW": {
+      "name": "RFC West",
+      "co2e_lb_per_mwh": "916.054",
+      "kg_per_kwh": "0.415515"
+    },
+    "RMPA": {
+      "name": "WECC Rockies",
+      "co2e_lb_per_mwh": "1042.539",
+      "kg_per_kwh": "0.472888"
+    },
+    "SPNO": {
+      "name": "SPP North",
+      "co2e_lb_per_mwh": "867.74",
+      "kg_per_kwh": "0.393600"
+    },
+    "SPSO": {
+      "name": "SPP South",
+      "co2e_lb_per_mwh": "875.567",
+      "kg_per_kwh": "0.397151"
+    },
+    "SRMV": {
+      "name": "SERC Mississippi Valley",
+      "co2e_lb_per_mwh": "741.741",
+      "kg_per_kwh": "0.336448"
+    },
+    "SRMW": {
+      "name": "SERC Midwest",
+      "co2e_lb_per_mwh": "1248.582",
+      "kg_per_kwh": "0.566347"
+    },
+    "SRSO": {
+      "name": "SERC South",
+      "co2e_lb_per_mwh": "846.007",
+      "kg_per_kwh": "0.383742"
+    },
+    "SRTV": {
+      "name": "SERC Tennessee Valley",
+      "co2e_lb_per_mwh": "903.306",
+      "kg_per_kwh": "0.409733"
+    },
+    "SRVC": {
+      "name": "SERC Virginia/Carolina",
+      "co2e_lb_per_mwh": "596.326",
+      "kg_per_kwh": "0.270489"
+    },
+    "US": {
+      "name": null,
+      "co2e_lb_per_mwh": "770.884",
+      "kg_per_kwh": "0.349667"
+    }
+  }
+}

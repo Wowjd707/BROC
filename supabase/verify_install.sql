@@ -337,12 +337,20 @@ checks(sort_key, check_name, status, detail) AS (
 
   UNION ALL SELECT 31, 'Factors — reference factors corrected to their cited sources',
     CASE WHEN EXISTS (
-      SELECT 1 FROM scope1_emission_factors WHERE fuel_type = 'natural_gas' AND factor_source = 'EPA_2024_AR6'
+      SELECT 1 FROM scope1_emission_factors WHERE fuel_type = 'natural_gas' AND factor_source IN ('EPA_2024_AR6', 'EPA_2025_AR6')
     ) AND NOT EXISTS (
       SELECT 1 FROM scope2_emission_factors WHERE factor_source = 'M-RETS_Greene_2023'
     ) THEN 'PASS' ELSE 'FAIL' END,
-    'EPA 2024 fuel factors as CO2e at AR6, eGRID2023 rev. 2 grid rates, AIB 2023 residual mixes, '
+    'EPA fuel factors as CO2e at AR6, eGRID2023 rev. 2 grid rates, AIB 2023 residual mixes, '
       || 'AR6 refrigerant blends. Re-apply 038 if this fails.'
+
+  UNION ALL SELECT 56, 'Factors — generated from the publishers'' files (064)',
+    CASE WHEN EXISTS (
+      SELECT 1 FROM scope1_emission_factors WHERE fuel_type = 'natural_gas' AND factor_source = 'EPA_2025_AR6' AND co2e_factor = 53.1143
+    ) AND EXISTS (
+      SELECT 1 FROM scope2_emission_factors WHERE factor_type = 'electricity' AND geographic_identifier = 'SRVC' AND co2e_factor = 0.270489
+    ) THEN 'PASS' ELSE 'FAIL' END,
+    'EPA Hub 2025 fuel factors (combustion methane at the AR6 non-fossil GWP) and unrounded eGRID2023 rates. Re-apply 064 if this fails.'
 
   UNION ALL SELECT 32, 'Scope 2 — market-based figure and lineage on every row',
     CASE WHEN EXISTS (

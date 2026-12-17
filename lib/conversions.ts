@@ -51,7 +51,9 @@ export function heatToKWh(quantity: number, unit: string): number {
 }
 
 /**
- * Higher heating values from the EPA GHG Emission Factors Hub (2024), Table 1.
+ * Higher heating values from the EPA GHG Emission Factors Hub (2025; unchanged
+ * from 2024), Table 1. tests/reference-factors-064.test.ts checks each against
+ * the publication via factor-packs/reference/reference-factors.json.
  * HHV throughout, to match the per-MMBtu emission factors, which are on an
  * HHV basis too. Keys are fuel types with underscores removed.
  */
@@ -66,7 +68,7 @@ const MMBTU_PER_GALLON: Record<string, number> = {
   lpg:        0.092,
 };
 
-/** EPA Hub 2024 Table 1, MMBtu per short ton. */
+/** EPA Hub 2025 Table 1, MMBtu per short ton. */
 const MMBTU_PER_SHORT_TON: Record<string, number> = {
   coalanthracite:    25.09,
   coalbituminous:    24.93,
@@ -75,7 +77,7 @@ const MMBTU_PER_SHORT_TON: Record<string, number> = {
   woodbiomass:       17.48, // wood and wood residuals
 };
 
-/** EPA Hub 2024 Table 1, MMBtu per standard cubic foot. */
+/** EPA Hub 2025 Table 1, MMBtu per standard cubic foot. */
 const MMBTU_PER_SCF: Record<string, number> = {
   naturalgas: 0.001026,
   propane:    0.002516, // propane gas

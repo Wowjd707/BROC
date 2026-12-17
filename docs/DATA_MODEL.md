@@ -960,6 +960,7 @@ date it was last verified.
 | 053 | Fixes from the December review: `cbam_supplier_factors` UPDATE gets a `WITH CHECK` and may not name another organization's supplier; `delete_business_metric_value()` (a business metric figure could not be deleted before); `import_batches.commit_started_at`, so a batch is committed once |
 | 054 | CBAM certificates: `cbam_certificate_transactions` (bought, surrendered, repurchased, cancelled, per emissions year) and `cbam_holding_checks` (the registry's quarter-end figure); capability map description |
 | 055 | EUDR tracker entry rewritten from the texts as of 8 December 2026 (Delegated Regulation (EU) 2026/2102 in force), only where it still holds the 024 seed wording; feed entry for the amendment |
+| 064 | Reference factors generated from EPA's spreadsheets by `factor-packs/reference/build_reference.py`: Scope 1 fuels from the Hub 2025 with the AR6 non-fossil CH₄ GWP for combustion, unrounded; eGRID2023 rates to six decimals |
 | 063 | `sites.egrid_subregion` (checked against the factor table by trigger; takes precedence over the ZIP lookup); `refrigerant_factors.gwp_100_year` to four decimals, with blends recomputed from their components unrounded (R-410A 2255.5, HFO-1234yf 0.501) |
 | 062 | `ai_usage` and `claim_ai_call()`: AI requests per organization per UTC day, checked against `AI_DAILY_LIMIT` before each provider call |
 | 061 | Restrictive policies so 18 references on older tables (projects, products, sites, survey invitations, EUDR, imports …) can only point at the organization's own rows |

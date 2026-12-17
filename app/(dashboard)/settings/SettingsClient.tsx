@@ -483,7 +483,7 @@ export function SettingsClient({
             <div className="mt-4 pt-4 border-t border-gray-100">
               <p className="text-xs font-medium text-gray-500 mb-2">Emission Factor Versions</p>
               <div className="flex flex-wrap gap-2 text-xs text-gray-600">
-                <span className="bg-gray-50 border border-gray-200 rounded px-2 py-1">Scope 1: EPA Hub 2024, IPCC AR6 GWPs</span>
+                <span className="bg-gray-50 border border-gray-200 rounded px-2 py-1">Scope 1: EPA Hub 2025, IPCC AR6 GWPs</span>
                 <span className="bg-gray-50 border border-gray-200 rounded px-2 py-1">Scope 2 location: eGRID2023</span>
                 <span className="bg-gray-50 border border-gray-200 rounded px-2 py-1">Scope 2 residual mix: AIB 2023 (Europe)</span>
                 <span className="bg-gray-50 border border-gray-200 rounded px-2 py-1">Refrigerants: IPCC AR6</span>

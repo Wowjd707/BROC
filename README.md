@@ -191,7 +191,7 @@ see [`CONTRIBUTING.md`](CONTRIBUTING.md).
   business travel, hotels, commuting, freight and waste (643 factors) and the US
   EPA Supply Chain factors v1.4 for spend-based purchased and capital goods
   (1,016 industries). Supplier declarations feed Category 1.
-- **Emission factors** — cited global reference tables (EPA Hub 2024, eGRID2023,
+- **Emission factors** — cited global reference tables (EPA Hub 2025, eGRID2023,
   AIB 2023 residual mixes, IPCC AR6), checked against their publications, plus
   org-scoped, effective-dated custom overrides, entered singly or bulk-loaded
   from CSV. Each US site names its eGRID subregion, and data review flags any
@@ -408,7 +408,7 @@ responses, Scope 3 entries across several categories, and a few disclosure
 narratives. It is safe to re-run, and carries a commented purge block to strip
 it back out.
 
-Scope 1/2 figures use the **real** seeded reference factors (EPA Hub 2024 at
+Scope 1/2 figures use the **real** seeded reference factors (EPA Hub 2025 at
 AR6 GWPs, eGRID2023), so those calculations are genuine and traceable. The
 Scope 3 factors are invented and labelled `DEMO DATA — not for reporting` —
 load a licensed library before reporting anything real.

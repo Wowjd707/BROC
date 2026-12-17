@@ -135,7 +135,7 @@ export function calculateEmissionCO2e(
     co2eKg,
     co2eKgLocationBased: co2eKg,
     emissionFactorUsed: input.scope1Factor,
-    emissionFactorSource: input.emissionFactorSource ?? 'EPA_2024_AR6',
+    emissionFactorSource: input.emissionFactorSource ?? 'EPA_2025_AR6',
     accountingMethod: 'location_based',
     co2eKgOutsideScopes: biogenic,
     outsideScopesBasis: biogenic > 0 ? 'biogenic_co2' : undefined,
@@ -334,13 +334,20 @@ export interface SavingsResult {
   summary: string;
 }
 
-// Fleet estimates: per-gallon CO2e from the EPA Hub 2024 HHVs (MMBtu/gallon)
-// and the EPA 2024 + AR6 CO2e factors per MMBtu that migration 038 seeds.
+// Fleet estimates: per-gallon CO2e from the EPA Hub 2025 heat contents
+// (MMBtu/gallon) and the CO2e factors per MMBtu that migration 064 seeds
+// (factor-packs/reference/reference-factors.json; a test keeps them equal).
 // Estimates only — measured fuel use goes through Scope 1 entries.
-const GASOLINE_MMBTU_PER_GAL = 0.125;
-const DIESEL_MMBTU_PER_GAL   = 0.138;
-const GASOLINE_CO2E_PER_MMBTU = 70.47;
-const DIESEL_CO2E_PER_MMBTU   = 74.21;
+export const FLEET_FACTORS = {
+  gasolineMmbtuPerGal: 0.125,
+  dieselMmbtuPerGal: 0.138,
+  gasolineCo2ePerMmbtu: 70.4648,
+  dieselCo2ePerMmbtu: 74.2048,
+} as const;
+const GASOLINE_MMBTU_PER_GAL = FLEET_FACTORS.gasolineMmbtuPerGal;
+const DIESEL_MMBTU_PER_GAL   = FLEET_FACTORS.dieselMmbtuPerGal;
+const GASOLINE_CO2E_PER_MMBTU = FLEET_FACTORS.gasolineCo2ePerMmbtu;
+const DIESEL_CO2E_PER_MMBTU   = FLEET_FACTORS.dieselCo2ePerMmbtu;
 
 export function calculateProjectSavings(input: SavingsInput): SavingsResult {
   switch (input.type) {
